@@ -8,7 +8,7 @@
 //! `SLOGGER_PREVIEW_DIR` says where the images go (default
 //! `target/theme-previews`), `SLOGGER_PREVIEW_THEMES` which themes to
 //! draw as a comma-separated list of names (default: the slogger-designed
-//! ones), and `SLOGGER_PREVIEW_VIEWS` which of `operating`, `qsl`,
+//! ones), and `SLOGGER_PREVIEW_VIEWS` which of `operating`, `qsl`, `fonts`,
 //! `logbook` and `picker` (default: `operating`).
 
 use std::collections::HashSet;
@@ -300,6 +300,15 @@ fn render_theme_previews() {
     let wanted = env_list("SLOGGER_PREVIEW_THEMES");
 
     let mut app = sample_app();
+    // SLOGGER_PREVIEW_FONT_TEXT / _DATA draw in an installed family
+    // instead of the shipped fonts.
+    app.font_text = std::env::var("SLOGGER_PREVIEW_FONT_TEXT").ok();
+    app.font_data = std::env::var("SLOGGER_PREVIEW_FONT_DATA").ok();
+    super::fonts::apply(app.font_text.as_deref(), app.font_data.as_deref());
+    let text_font: &'static str = match &app.font_text {
+        Some(name) => Box::leak(name.clone().into_boxed_str()),
+        None => theme_data::fonts::SANS,
+    };
     let themes: Vec<iced::Theme> = all_themes()
         .into_iter()
         .filter(|entry| match &wanted {
@@ -322,6 +331,10 @@ fn render_theme_previews() {
             if view == "picker" {
                 app.modal = Some(Modal::ThemePicker);
             }
+            if view == "fonts" {
+                app.font_families = super::fonts::families();
+                app.modal = Some(Modal::Fonts);
+            }
             if view == "editor" {
                 use super::editor::EditorMessage;
                 let _ = app.edit_theme(true);
@@ -331,7 +344,10 @@ fn render_theme_previews() {
             // second, which doesn't happen here.
             app.greyline_cache.clear();
             let drawn = app.theme.clone();
-            let mut ui = Simulator::with_size(Settings::default(), WINDOW, app.view());
+            // The simulator swaps iced's default font for Fira Sans, so
+            // the text font is named outright here.
+            let settings = Settings { default_font: iced::Font::with_name(text_font), ..Settings::default() };
+            let mut ui = Simulator::with_size(settings, WINDOW, app.view());
             let shot = ui.snapshot(&drawn).expect("snapshot");
             drop(ui);
             if view == "editor" {

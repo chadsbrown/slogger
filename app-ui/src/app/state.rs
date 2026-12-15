@@ -84,6 +84,12 @@ pub struct App {
     pub(super) theme_delete_armed: bool,
     /// Whole-UI scale factor (the A− / A+ buttons). 1.0 is normal size.
     pub(super) font_scale: f32,
+    /// The installed font chosen for text and for data, by family name;
+    /// `None` is the font slogger ships.
+    pub(super) font_text: Option<String>,
+    pub(super) font_data: Option<String>,
+    /// What the Fonts dialog offers. Read when it opens.
+    pub(super) font_families: theme_data::fonts::Families,
     /// The modal dialog currently open over the UI, if any.
     pub(super) modal: Option<super::modals::Modal>,
     /// What the entry form held before the current edit began. Editing a
@@ -208,6 +214,7 @@ impl App {
     pub fn init() -> (Self, Task<Message>) {
         // A theme file that cannot be used is said so in the status bar.
         let (themes, theme_problems) = super::theme::load_themes();
+        super::fonts::install();
         let app = Self {
             service: None,
             repo: None,
@@ -234,6 +241,9 @@ impl App {
             theme_editor: None,
             theme_delete_armed: false,
             font_scale: 1.0,
+            font_text: None,
+            font_data: None,
+            font_families: Default::default(),
             modal: None,
             entry_draft: None,
             station_locations: vec![],

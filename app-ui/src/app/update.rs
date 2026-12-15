@@ -106,6 +106,9 @@ impl App {
                     if let Some(scale) = saved.font_scale {
                         self.font_scale = scale.clamp(theme::FONT_SCALE_MIN, theme::FONT_SCALE_MAX);
                     }
+                    self.font_text = saved.font_text;
+                    self.font_data = saved.font_data;
+                    super::fonts::apply(self.font_text.as_deref(), self.font_data.as_deref());
                     if let Some(t) = saved
                         .theme
                         .as_deref()
@@ -775,6 +778,14 @@ impl App {
             Message::FontScaleUp => self.set_font_scale(self.font_scale + theme::FONT_SCALE_STEP),
             Message::FontScaleDown => self.set_font_scale(self.font_scale - theme::FONT_SCALE_STEP),
             Message::FontScaleReset => self.set_font_scale(1.0),
+            Message::FontPicked(kind, choice) => {
+                match kind {
+                    super::fonts::FontKind::Text => self.font_text = choice.to_saved(),
+                    super::fonts::FontKind::Data => self.font_data = choice.to_saved(),
+                }
+                super::fonts::apply(self.font_text.as_deref(), self.font_data.as_deref());
+                self.save_panel_layout()
+            }
             Message::ThemeSelected(t) => {
                 self.theme = t;
                 self.theme_delete_armed = false;
@@ -793,6 +804,9 @@ impl App {
                     if let Some(t) = theme::theme_by_name(&self.themes, &current) {
                         self.theme = t;
                     }
+                }
+                if matches!(modal, super::modals::Modal::Fonts) {
+                    self.font_families = super::fonts::families();
                 }
                 self.modal = Some(modal);
                 Task::none()
@@ -1365,6 +1379,8 @@ impl App {
             logbook_panels: self.logbook_panels.to_saved(),
             font_scale: Some(self.font_scale),
             theme: Some(self.theme.to_string()),
+            font_text: self.font_text.clone(),
+            font_data: self.font_data.clone(),
             pota: Some(self.pota_on),
             spot_filter: Some(super::spot_filter::to_saved(self.spot_filter.as_deref())),
         };

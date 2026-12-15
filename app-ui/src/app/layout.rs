@@ -32,6 +32,12 @@ struct LayoutFile {
     /// Theme name as shown in the picker.
     #[serde(default)]
     theme: Option<String>,
+    /// The installed font family chosen for text, and the one for data.
+    /// Absent while the fonts slogger ships are in use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    font_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    font_data: Option<String>,
     /// Whether POTA spots are switched on. Absent until the operator
     /// first presses the POTA button; `[pota] enabled` decides until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -51,6 +57,8 @@ pub struct SavedUi {
     pub logbook_panels: Vec<Panel>,
     pub font_scale: Option<f32>,
     pub theme: Option<String>,
+    pub font_text: Option<String>,
+    pub font_data: Option<String>,
     pub pota: Option<bool>,
     pub spot_filter: Option<String>,
 }
@@ -83,6 +91,8 @@ fn parse_layout(contents: &str) -> Option<SavedUi> {
         logbook_panels: file.logbook_panels,
         font_scale: file.font_scale,
         theme: file.theme,
+        font_text: file.font_text,
+        font_data: file.font_data,
         pota: file.pota,
         spot_filter: file.spot_filter,
     })
@@ -102,6 +112,8 @@ pub(super) async fn save_layout(ui: SavedUi) {
         logbook_panels: ui.logbook_panels,
         font_scale: ui.font_scale,
         theme: ui.theme,
+        font_text: ui.font_text,
+        font_data: ui.font_data,
         pota: ui.pota,
         spot_filter: ui.spot_filter,
     };
@@ -137,6 +149,8 @@ mod tests {
             logbook_panels: Panels::new(PanelKind::LOGBOOK).to_saved(),
             font_scale: Some(1.2),
             theme: Some("Nord".into()),
+            font_text: None,
+            font_data: Some("Consolas".into()),
             pota: Some(true),
             spot_filter: Some(String::new()),
         };
@@ -149,6 +163,8 @@ mod tests {
                 logbook_panels: Panels::new(PanelKind::LOGBOOK).to_saved(),
                 font_scale: Some(1.2),
                 theme: Some("Nord".into()),
+                font_text: None,
+                font_data: Some("Consolas".into()),
                 pota: Some(true),
                 spot_filter: Some(String::new()),
             })

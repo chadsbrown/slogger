@@ -11,6 +11,7 @@
 //! Closing is handled here for every modal: the × button, Esc, and (for
 //! modals that hold nothing to lose) a click on the backdrop.
 
+pub(super) mod fonts;
 pub(super) mod station;
 pub(super) mod theme;
 
@@ -24,6 +25,7 @@ use super::state::App;
 #[derive(Debug, Clone)]
 pub enum Modal {
     ThemePicker,
+    Fonts,
     StationEditor(station::StationEditor),
 }
 
@@ -33,7 +35,7 @@ impl Modal {
     /// throw away what the operator typed (× and Esc still close them).
     fn closes_on_backdrop_click(&self) -> bool {
         match self {
-            Modal::ThemePicker => true,
+            Modal::ThemePicker | Modal::Fonts => true,
             Modal::StationEditor(_) => false,
         }
     }
@@ -67,6 +69,7 @@ pub(super) fn overlay<'a>(
 fn view<'a>(app: &'a App, modal: &'a Modal) -> Element<'a, Message> {
     match modal {
         Modal::ThemePicker => theme::view(&app.theme, &app.themes, app.theme_delete_armed),
+        Modal::Fonts => fonts::view(app),
         Modal::StationEditor(editor) => station::view(editor),
     }
 }

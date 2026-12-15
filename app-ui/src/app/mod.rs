@@ -5,6 +5,7 @@ mod constants;
 mod drawers;
 mod editor;
 mod focus;
+mod fonts;
 mod greyline;
 mod helpers;
 mod layout;

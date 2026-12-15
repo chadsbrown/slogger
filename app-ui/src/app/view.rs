@@ -218,6 +218,7 @@ impl App {
         let right = row![
             small_button("A−", Message::FontScaleDown),
             small_button("A+", Message::FontScaleUp),
+            small_button("Font", Message::OpenModal(super::modals::Modal::Fonts)),
             theme::label("THEME"),
             button(text(self.theme.to_string()).size(13))
                 .padding([2, 8])

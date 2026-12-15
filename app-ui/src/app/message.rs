@@ -93,6 +93,8 @@ pub enum Message {
     FontScaleUp,
     FontScaleDown,
     FontScaleReset,
+    /// A font chosen in the Fonts dialog.
+    FontPicked(super::fonts::FontKind, super::fonts::FontChoice),
     ThemeSelected(iced::Theme),
     /// Open the theme editor on the theme in use: on a new copy of it,
     /// or (for a theme of the user's own, when `copy` is false) on the

@@ -52,7 +52,7 @@ dxfeed = { git = "https://github.com/chadsbrown/dxfeed", features = ["serde"] }
 riglib = { git = "https://github.com/chadsbrown/riglib", features = ["full"] }
 winkey = { git = "https://github.com/chadsbrown/winkey" }
 otrsp = { git = "https://github.com/chadsbrown/otrsp" }
-theme-data = { git = "https://github.com/chadsbrown/theme-data", features = ["iced"] }
+theme-data = { git = "https://github.com/chadsbrown/theme-data", features = ["iced", "fonts"] }
 quick-xml = "0.37"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart"] }
 serde_ignored = "0.1"
