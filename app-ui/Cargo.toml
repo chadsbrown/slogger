@@ -26,6 +26,7 @@ pota-feed.workspace = true
 so2r-control.workspace = true
 spot-feed.workspace = true
 station-resolver.workspace = true
+theme-data.workspace = true
 wsjtx-bridge.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

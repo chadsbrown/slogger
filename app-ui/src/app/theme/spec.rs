@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use iced::{Color, Theme};
 
-use super::{Hues, Scheme, StatusLook, contrast, hues, parse_hex, scheme_from, title_case};
+use super::{Hues, Scheme, StatusLook, contrast, hues, parse_hex, scheme_from, title_case, to_hex};
 
 /// One colour a theme defines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -541,51 +541,6 @@ fn slug(name: &str) -> String {
     if out.is_empty() { "theme".to_owned() } else { out.to_owned() }
 }
 
-/// `#rrggbb`.
-pub(in crate::app) fn to_hex(c: Color) -> String {
-    let [r, g, b, _] = c.into_rgba8();
-    format!("#{r:02x}{g:02x}{b:02x}")
-}
-
-/// Hue in degrees, saturation and lightness from 0 to 1.
-pub(in crate::app) fn to_hsl(c: Color) -> [f32; 3] {
-    let (max, min) = (c.r.max(c.g).max(c.b), c.r.min(c.g).min(c.b));
-    let l = (max + min) / 2.0;
-    let d = max - min;
-    if d < 1e-5 {
-        return [0.0, 0.0, l];
-    }
-    let s = d / (1.0 - (2.0 * l - 1.0).abs()).max(1e-5);
-    let h = if max == c.r {
-        ((c.g - c.b) / d).rem_euclid(6.0)
-    } else if max == c.g {
-        (c.b - c.r) / d + 2.0
-    } else {
-        (c.r - c.g) / d + 4.0
-    };
-    [h * 60.0, s.min(1.0), l]
-}
-
-pub(in crate::app) fn from_hsl([h, s, l]: [f32; 3]) -> Color {
-    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
-    let hp = h.rem_euclid(360.0) / 60.0;
-    let x = c * (1.0 - (hp.rem_euclid(2.0) - 1.0).abs());
-    let (r, g, b) = match hp as u32 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let m = l - c / 2.0;
-    Color::from_rgb(
-        (r + m).clamp(0.0, 1.0),
-        (g + m).clamp(0.0, 1.0),
-        (b + m).clamp(0.0, 1.0),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::{default_theme, themes_from};
@@ -671,14 +626,6 @@ mod tests {
         assert_eq!((to_hex(h.pane).as_str(), h.zebra), ("#123456", true));
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].starts_with("theme file broken.toml: skipped"), "{problems:?}");
-    }
-
-    #[test]
-    fn hsl_round_trips() {
-        for hex in [0x000000, 0xffffff, 0x3f51b5, 0xe65100, 0x2e7d32, 0x808080, 0xff4081] {
-            let c = super::super::rgb(hex);
-            assert_eq!(to_hex(from_hsl(to_hsl(c))), to_hex(c));
-        }
     }
 
     #[test]

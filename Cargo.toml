@@ -52,6 +52,8 @@ dxfeed = { git = "https://github.com/chadsbrown/dxfeed", features = ["serde"] }
 riglib = { git = "https://github.com/chadsbrown/riglib", features = ["full"] }
 winkey = { git = "https://github.com/chadsbrown/winkey" }
 otrsp = { git = "https://github.com/chadsbrown/otrsp" }
+# Shared with clogger. A sibling checkout until the crate has a repository.
+theme-data = { path = "../theme-data", features = ["iced"] }
 quick-xml = "0.37"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart"] }
 serde_ignored = "0.1"
