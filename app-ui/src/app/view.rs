@@ -219,8 +219,7 @@ impl App {
             small_button("A−", Message::FontScaleDown),
             small_button("A+", Message::FontScaleUp),
             small_button("Font", Message::OpenModal(super::modals::Modal::Fonts)),
-            theme::label("THEME"),
-            button(text(self.theme.to_string()).size(13))
+            button(text("Theme").size(13))
                 .padding([2, 8])
                 .on_press_maybe(
                     self.theme_editor
