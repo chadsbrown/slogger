@@ -1139,17 +1139,20 @@ pub(super) fn canvas_style(theme: &Theme) -> container::Style {
     }
 }
 
-/// The bottom status bar: a pane of its own on the window frame.
+/// The bottom status bar: a pane-coloured band across the foot of the
+/// window, with no frame of its own.
 pub(super) fn strip_style(theme: &Theme) -> container::Style {
-    let ext = theme.extended_palette();
     container::Style {
         text_color: Some(theme.palette().text),
         background: Some(hues(theme).pane.into()),
-        border: Border {
-            color: ext.background.strong.color,
-            width: 1.0,
-            radius: 4.0.into(),
-        },
+        ..container::Style::default()
+    }
+}
+
+/// The one-pixel line that parts the bottom bar from the panels above.
+pub(super) fn hairline_style(theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(theme.extended_palette().background.strong.color.into()),
         ..container::Style::default()
     }
 }

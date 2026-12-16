@@ -44,9 +44,13 @@ impl App {
             ViewKind::Logbook => super::views::logbook::view(self),
         };
 
-        let body = column![view_body, self.status_bar()].spacing(6);
-        let main: Element<'_, Message> = container(body)
+        // The bottom bar runs edge to edge along the foot of the window;
+        // only the panels above it are inset.
+        let panels = container(view_body)
             .padding(WINDOW_PADDING)
+            .width(Length::Fill)
+            .height(Length::Fill);
+        let main: Element<'_, Message> = container(column![panels, self.status_bar()])
             .width(Length::Fill)
             .height(Length::Fill)
             .style(theme::canvas_style)
@@ -67,7 +71,7 @@ impl App {
                 .align_y(iced::alignment::Vertical::Bottom)
                 .padding(iced::Padding {
                     left: WINDOW_PADDING,
-                    bottom: WINDOW_PADDING + BAR_HEIGHT + 2.0,
+                    bottom: BAR_HEIGHT + 2.0,
                     ..iced::Padding::ZERO
                 });
             stack![main, away, menu].into()
@@ -243,10 +247,15 @@ impl App {
         .spacing(10)
         .align_y(iced::Alignment::Center);
 
-        container(content)
-            .padding([4, 8])
-            .width(Length::Fill)
-            .style(theme::strip_style)
-            .into()
+        let hairline = container(Space::new().width(Length::Fill).height(1))
+            .style(theme::hairline_style);
+        column![
+            hairline,
+            container(content)
+                .padding([4, 8])
+                .width(Length::Fill)
+                .style(theme::strip_style),
+        ]
+        .into()
     }
 }
