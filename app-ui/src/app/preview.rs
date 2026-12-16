@@ -68,7 +68,7 @@ impl Resolver for SampleResolver {
 
 /// An app in the middle of an evening's operating: spots coming in, a
 /// call half entered that turns out to be a dupe, a rig on 20 m.
-fn sample_app() -> App {
+pub(super) fn sample_app() -> App {
     let (mut app, _) = App::init();
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     let db = runtime.block_on(Database::open_in_memory()).expect("database");

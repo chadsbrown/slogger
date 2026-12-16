@@ -2007,6 +2007,46 @@ mod tests {
         assert_eq!(app.columns.get(Col::SpotCall), before);
     }
 
+    /// What the app is told when the CALL box is clicked and typed in,
+    /// then the keyer's text box is clicked, typed in, and Enter pressed,
+    /// with `front` the panel on top.
+    fn typing_in_the_keyer_box(front: PanelKind) -> Vec<String> {
+        use iced::keyboard::key::Named;
+        use iced_test::simulator::click;
+        let mut app = super::super::preview::sample_app();
+        if !app.panels.is_open(PanelKind::Keyer) {
+            app.panels.toggle(PanelKind::Keyer);
+        }
+        app.panels.raise(front);
+        let mut ui = iced_test::Simulator::with_size(
+            iced::Settings::default(),
+            iced::Size::new(1240.0, 800.0),
+            app.view(),
+        );
+        // The CALL box, then the keyer's text box, in the default layout.
+        ui.point_at(iced::Point::new(858.0, 80.0));
+        ui.simulate(click());
+        ui.typewrite("K1");
+        ui.point_at(iced::Point::new(988.0, 308.0));
+        ui.simulate(click());
+        ui.typewrite("TU");
+        ui.tap_key(Named::Enter);
+        ui.into_messages().map(|m| format!("{m:?}")).collect()
+    }
+
+    /// Enter in the keyer's text box sends CW. It must not also reach the
+    /// entry form, whichever of the two panels is on top.
+    #[test]
+    fn enter_in_the_keyer_box_sends_and_does_not_log() {
+        for front in [PanelKind::Entry, PanelKind::Keyer] {
+            let told = typing_in_the_keyer_box(front);
+            assert!(told.contains(&"CallChanged(\"JA1NUTK1\")".to_string()), "{front:?}: {told:?}");
+            assert!(told.contains(&"KeyerTextChanged(\"TU\")".to_string()), "{front:?}: {told:?}");
+            assert!(told.contains(&"KeyerTextSubmitted".to_string()), "{front:?}: {told:?}");
+            assert!(!told.contains(&"LogPressed".to_string()), "{front:?}: {told:?}");
+        }
+    }
+
     #[test]
     fn leaving_the_tab_abandons_an_edit() {
         let (mut app, _) = App::init();
