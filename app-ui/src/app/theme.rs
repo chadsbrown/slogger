@@ -13,7 +13,7 @@ use iced::theme::Palette;
 use iced::theme::palette::{Extended, Pair};
 use iced::widget::{Row, Space, Text, button, container, mouse_area, text};
 use iced::{Border, Color, Element, Font, Length, Theme};
-use theme_data::{Accents, contrast, dark, is_yaml, legible, mix, theme_files, title_case};
+use theme_data::{Accents, DUOS, LOOKS, Look, contrast, dark, is_yaml, legible, mix, theme_files, title_case};
 
 use super::columns::Col;
 use super::message::Message;
@@ -301,397 +301,45 @@ pub(super) fn app_theme() -> Theme {
     SLOGGER.theme("slogger")
 }
 
-/// A theme designed for slogger, with every colour chosen by hand.
-struct Look {
-    name: &'static str,
-    /// The window frame around the panes.
-    chrome: u32,
-    /// The body of a pane.
-    pane: u32,
-    /// Where data sits inside a pane: tables and entry fields.
-    field: u32,
-    /// A hovered row.
-    surface: u32,
-    /// Borders.
-    line: u32,
-    text: u32,
-    muted: u32,
-    /// Primary buttons and links.
-    accent: u32,
-    call: u32,
-    freq: u32,
-    green: u32,
-    amber: u32,
-    red: u32,
-    magenta: u32,
-    /// The bar behind a highlighted row; text, callsigns and frequencies
-    /// all have to read on it.
-    select: u32,
-    /// Set when that bar inverts the row: the one colour of its text.
-    select_text: Option<u32>,
-    /// Title bars and the active tab, and the text on them.
-    bar: u32,
-    bar_text: u32,
-    /// Push buttons.
-    button: u32,
-    /// Border width.
-    edge: f32,
+/// A designed theme ([`Look`], from the theme-data crate) as slogger
+/// draws it.
+fn look_theme(look: &Look) -> Theme {
+    Scheme::from(look.scheme()).theme_with(look.name, look_hues(look))
 }
 
-/// The designed themes: six families (Light, Warm, Cool, Grey, Dark,
-/// Blue), each at three strengths of contrast (Soft, Standard, High) so
-/// one can be found for the light in the room, then two for a dark shack.
-/// Colour is used the way traditional logging programs use it: three
-/// grounds (the window frame, the panes on it, and the tables and fields
-/// in them), solid bars and status cells, and plain text for everything
-/// that is not a callsign, a frequency or a status. The family tables are
-/// generated; contrast is checked by the tests below.
-const LOOKS: &[Look] = &[
-    Look {
-        name: "Light Soft",
-        chrome: 0xdbdbdb, pane: 0xededed, field: 0xf8f8f8, surface: 0xe3e3ee, line: 0xa4a4a4,
-        text: 0x333333, muted: 0x636363, accent: 0x4747a4, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x4747a4,
-        bar: 0x4747a4, bar_text: 0xffffff, button: 0xf8f8f8,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Light Standard",
-        chrome: 0xababab, pane: 0xd7d7d7, field: 0xfcfcfc, surface: 0xdedeed, line: 0x636363,
-        text: 0x0b0b0b, muted: 0x424242, accent: 0x000080, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x000080,
-        bar: 0x000080, bar_text: 0xffffff, button: 0xebebeb,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Light High",
-        chrome: 0x5d5d5d, pane: 0xbababa, field: 0xffffff, surface: 0xe0e0ea, line: 0x060606,
-        text: 0x000000, muted: 0x1b1b1b, accent: 0x000053, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x000053,
-        bar: 0x000053, bar_text: 0xffffff, button: 0xd2d2d2,
-        select_text: Some(0xffffff), edge: 2.0,
-    },
-    Look {
-        name: "Warm Soft",
-        chrome: 0xe5d9c7, pane: 0xf7ebd8, field: 0xfef8ee, surface: 0xf3e5da, line: 0xaea391,
-        text: 0x37322b, muted: 0x67635a, accent: 0x9f5747, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x9f5747,
-        bar: 0x9f5747, bar_text: 0xffffff, button: 0xfcf7ef,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Warm Standard",
-        chrome: 0xb4a997, pane: 0xe1d6c3, field: 0xfefbf7, surface: 0xeedfd9, line: 0x6c6251,
-        text: 0x0e0b05, muted: 0x46423a, accent: 0x7a1500, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x7a1500,
-        bar: 0x7a1500, bar_text: 0xffffff, button: 0xf0eae1,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Warm High",
-        chrome: 0x665c4c, pane: 0xc4b9a7, field: 0xffffff, surface: 0xeae2e0, line: 0x0a0500,
-        text: 0x000000, muted: 0x1e1a13, accent: 0x4f0e00, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x4f0e00,
-        bar: 0x4f0e00, bar_text: 0xffffff, button: 0xd9d2c6,
-        select_text: Some(0xffffff), edge: 2.0,
-    },
-    Look {
-        name: "Cool Soft",
-        chrome: 0xcfdde9, pane: 0xe1effb, field: 0xf5f9fd, surface: 0xe0eaf4, line: 0x9aa6b2,
-        text: 0x2e3438, muted: 0x5e6469, accent: 0x477baf, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x477baf,
-        bar: 0x477baf, bar_text: 0x000000, button: 0xf3f9fd,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    Look {
-        name: "Cool Standard",
-        chrome: 0xa0adb8, pane: 0xccd9e5, field: 0xfafcfe, surface: 0xdce6f1, line: 0x59656f,
-        text: 0x080c10, muted: 0x3e4348, accent: 0x004890, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x004890,
-        bar: 0x004890, bar_text: 0xffffff, button: 0xe6ecf2,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Cool High",
-        chrome: 0x545f69, pane: 0xafbcc8, field: 0xffffff, surface: 0xe0e6ec, line: 0x01060d,
-        text: 0x000000, muted: 0x161b1f, accent: 0x002f5e, call: 0x0000c0, freq: 0x005a5a,
-        green: 0x007000, amber: 0xa85000, red: 0xc00000, magenta: 0x800080, select: 0x002f5e,
-        bar: 0x002f5e, bar_text: 0xffffff, button: 0xcbd3db,
-        select_text: Some(0xffffff), edge: 2.0,
-    },
-    Look {
-        name: "Grey Soft",
-        chrome: 0x8c8c8c, pane: 0xa8a8a8, field: 0xc7c7c7, surface: 0xb8b8c3, line: 0x636363,
-        text: 0x090909, muted: 0x333333, accent: 0x4747a4, call: 0x0000c0, freq: 0x004848,
-        green: 0x006400, amber: 0x8c4000, red: 0xc00000, magenta: 0x800080, select: 0x4747a4,
-        bar: 0x4747a4, bar_text: 0xffffff, button: 0xdcdcdc,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Grey Standard",
-        chrome: 0x636363, pane: 0x989898, field: 0xd7d7d7, surface: 0xbdbdcd, line: 0x3d3d3d,
-        text: 0x000000, muted: 0x242424, accent: 0x000080, call: 0x0000c0, freq: 0x004848,
-        green: 0x006400, amber: 0x8c4000, red: 0xc00000, magenta: 0x800080, select: 0x000080,
-        bar: 0x000080, bar_text: 0xffffff, button: 0xcccccc,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Grey High",
-        chrome: 0x383838, pane: 0x868686, field: 0xf5f5f5, surface: 0xd8d8e2, line: 0x030303,
-        text: 0x000000, muted: 0x121212, accent: 0x000053, call: 0x0000c0, freq: 0x004848,
-        green: 0x006400, amber: 0x8c4000, red: 0xc00000, magenta: 0x800080, select: 0x000053,
-        bar: 0x000053, bar_text: 0xffffff, button: 0xb0b0b0,
-        select_text: Some(0xffffff), edge: 2.0,
-    },
-    Look {
-        name: "Dark Soft",
-        chrome: 0x3e4043, pane: 0x595b5e, field: 0x44464a, surface: 0x55575a, line: 0x787a7e,
-        text: 0xeaebed, muted: 0xccced0, accent: 0x2f7cff, call: 0xffe000, freq: 0x40e0e0,
-        green: 0x20d040, amber: 0xff9500, red: 0xff6a6a, magenta: 0xff60ff, select: 0x0048b8,
-        bar: 0x002e80, bar_text: 0xffffff, button: 0x66686b,
-        select_text: None, edge: 1.0,
-    },
-    Look {
-        name: "Dark Standard",
-        chrome: 0x1e1f22, pane: 0x4b4d50, field: 0x2f3033, surface: 0x424345, line: 0x8a8c90,
-        text: 0xf4f5f7, muted: 0xccced0, accent: 0x2f7cff, call: 0xffe000, freq: 0x40e0e0,
-        green: 0x20d040, amber: 0xff9500, red: 0xff6a6a, magenta: 0xff60ff, select: 0x0048b8,
-        bar: 0x002e80, bar_text: 0xffffff, button: 0x595b5e,
-        select_text: None, edge: 1.0,
-    },
-    Look {
-        name: "Dark High",
-        chrome: 0x0a0b0e, pane: 0x434548, field: 0x17181b, surface: 0x2c2d30, line: 0xcfd1d5,
-        text: 0xffffff, muted: 0xdddee0, accent: 0x2f7cff, call: 0xffe000, freq: 0x40e0e0,
-        green: 0x20d040, amber: 0xff9500, red: 0xff6a6a, magenta: 0xff60ff, select: 0x0048b8,
-        bar: 0x001a58, bar_text: 0xffffff, button: 0x525457,
-        select_text: None, edge: 2.0,
-    },
-    Look {
-        name: "Blue Soft",
-        chrome: 0x1b2c51, pane: 0x2d4a88, field: 0x1f376e, surface: 0x33497b, line: 0x7786a5,
-        text: 0xe7effd, muted: 0xc2cbdb, accent: 0x00a8a8, call: 0xffff55, freq: 0x55ffff,
-        green: 0x55ff55, amber: 0xffaa00, red: 0xff6060, magenta: 0xff55ff, select: 0xa800a8,
-        bar: 0x00a8a8, bar_text: 0x000000, button: 0x3e5892,
-        select_text: None, edge: 1.0,
-    },
-    Look {
-        name: "Blue Standard",
-        chrome: 0x02103e, pane: 0x062da1, field: 0x01166e, surface: 0x182b7b, line: 0x71809f,
-        text: 0xffffff, muted: 0xc9d1e2, accent: 0x00a8a8, call: 0xffff55, freq: 0x55ffff,
-        green: 0x55ff55, amber: 0xffaa00, red: 0xff6060, magenta: 0xff55ff, select: 0xa800a8,
-        bar: 0x00a8a8, bar_text: 0x000000, button: 0x1a3ea9,
-        select_text: None, edge: 1.0,
-    },
-    Look {
-        name: "Blue High",
-        chrome: 0x000316, pane: 0x0029c1, field: 0x00014c, surface: 0x17185c, line: 0x8f9fbe,
-        text: 0xffffff, muted: 0xd6deef, accent: 0x00a8a8, call: 0xffff55, freq: 0x55ffff,
-        green: 0x55ff55, amber: 0xffaa00, red: 0xff6060, magenta: 0xff55ff, select: 0xa800a8,
-        bar: 0x00a8a8, bar_text: 0x000000, button: 0x143ac6,
-        select_text: None, edge: 2.0,
-    },
-    // A dark shack: near-black, with everything dimmed.
-    Look {
-        name: "Night",
-        chrome: 0x000000, pane: 0x161616, field: 0x060606, surface: 0x121212, line: 0x303030,
-        text: 0xa8a8a8, muted: 0x808080, accent: 0x3a68b8,
-        call: 0xc8a000, freq: 0x00a0a8,
-        green: 0x18a030, amber: 0xc07000, red: 0xd03030, magenta: 0xa050a0,
-        select: 0x14284c, select_text: None, bar: 0x2c3a50, bar_text: 0xa8a8a8, button: 0x202020, edge: 1.0,
-    },
-    // Red only, to keep the eyes adapted to the dark.
-    Look {
-        name: "Night Red",
-        chrome: 0x000000, pane: 0x340000, field: 0x060000, surface: 0x180000, line: 0x600000,
-        text: 0xff5a4a, muted: 0xec3434, accent: 0xc00000,
-        call: 0xff8a3c, freq: 0xff5a4a,
-        green: 0xff9a00, amber: 0xff6a00, red: 0xff0000, magenta: 0xd03060,
-        select: 0x480000, select_text: None, bar: 0x780000, bar_text: 0xffc0b0, button: 0x500000, edge: 1.0,
-    },
-];
-
-impl Look {
-    fn scheme(&self) -> Scheme {
-        Scheme::from_hex([
-            self.field, self.surface, self.line, self.muted, self.text, self.accent,
-            self.green, self.amber, self.red, self.freq, self.magenta, self.call,
-        ])
-    }
-
-    /// The hues exactly as chosen: nothing is nudged, and bands and modes
-    /// stay in the text colour.
-    fn hues(&self) -> Hues {
-        Hues {
-            muted: rgb(self.muted),
-            call: rgb(self.call),
-            freq: rgb(self.freq),
-            band: rgb(self.text),
-            mode: rgb(self.text),
-            select: rgb(self.select),
-            select_text: self.select_text.map(rgb),
-            hover: rgb(self.surface),
-            control: rgb(self.button),
-            edge: self.edge,
-            status: StatusLook::Cell,
-            zebra: false,
-            bar: rgb(self.bar),
-            bar_text: rgb(self.bar_text),
-            rig: rgb(self.bar),
-            rig_text: rgb(self.bar_text),
-            chrome: rgb(self.chrome),
-            pane: rgb(self.pane),
-            button: rgb(self.button),
-            button_text: rgb(self.text),
-            good: rgb(self.green),
-            warn: rgb(self.amber),
-            bad: rgb(self.red),
-        }
+/// The hues exactly as chosen: nothing is nudged, and bands and modes
+/// stay in the text colour.
+fn look_hues(look: &Look) -> Hues {
+    Hues {
+        muted: rgb(look.muted),
+        call: rgb(look.call),
+        freq: rgb(look.freq),
+        band: rgb(look.text),
+        mode: rgb(look.text),
+        select: rgb(look.select),
+        select_text: look.select_text.map(rgb),
+        hover: rgb(look.surface),
+        control: rgb(look.button),
+        edge: look.edge,
+        status: StatusLook::Cell,
+        zebra: false,
+        bar: rgb(look.bar),
+        bar_text: rgb(look.bar_text),
+        rig: rgb(look.bar),
+        rig_text: rgb(look.bar_text),
+        chrome: rgb(look.chrome),
+        pane: rgb(look.pane),
+        button: rgb(look.button),
+        button_text: rgb(look.text),
+        good: rgb(look.green),
+        warn: rgb(look.amber),
+        bad: rgb(look.red),
     }
 }
 
 fn designed() -> impl Iterator<Item = Theme> {
-    LOOKS.iter().map(|look| look.scheme().theme_with(look.name, look.hues()))
+    LOOKS.iter().map(look_theme)
 }
-
-/// Themes built on the Material Design 2 colour system. A primary colour
-/// marks structure (title bars, the active tab, buttons) and its dark
-/// variant the window frame; a secondary colour is kept for the one thing
-/// selected. Grounds stay neutral, callsigns take the primary's dark
-/// variant and all other data is plain, so status colours (never the
-/// primary or secondary) are the only other colour on screen. The dark
-/// ones follow its dark-theme rules: grey grounds that lighten as they
-/// rise, bars in a ground tone, and light, unsaturated accents.
-const DUOS: &[Look] = &[
-    Look {
-        name: "Indigo & Pink",
-        chrome: 0x303f9f, pane: 0xd5d9ee, field: 0xffffff, surface: 0xe8eaf6, line: 0x7986cb,
-        text: 0x212121, muted: 0x555a66, accent: 0x3f51b5, call: 0x1a237e, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0xff4081,
-        bar: 0x3f51b5, bar_text: 0xffffff, button: 0xf5f5f5,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    Look {
-        name: "Cyan & Violet",
-        chrome: 0x006064, pane: 0xcde4e7, field: 0xffffff, surface: 0xe0f7fa, line: 0x6ea3a8,
-        text: 0x212121, muted: 0x4c5b5d, accent: 0x00838f, call: 0x006064, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x7c4dff,
-        bar: 0x00838f, bar_text: 0xffffff, button: 0xf5f5f5,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Brown & Blue",
-        chrome: 0x4e342e, pane: 0xe0d5cf, field: 0xfffbf5, surface: 0xefebe9, line: 0xa1887f,
-        text: 0x212121, muted: 0x5d544f, accent: 0x6d4c41, call: 0x4e342e, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x0277bd,
-        bar: 0x6d4c41, bar_text: 0xffffff, button: 0xfaf6f2,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Slate & Cyan",
-        chrome: 0x263238, pane: 0xcfd8dc, field: 0xfafafa, surface: 0xeceff1, line: 0x78909c,
-        text: 0x212121, muted: 0x4a555a, accent: 0x455a64, call: 0x263238, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x00b8d4,
-        bar: 0x455a64, bar_text: 0xffffff, button: 0xeceff1,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    // Bars blend into the page, so structure recedes and content leads;
-    // the primary shows only in headings, callsigns and the selection.
-    Look {
-        name: "Paper & Blue",
-        chrome: 0xbdbdbd, pane: 0xeeeeee, field: 0xffffff, surface: 0xe3f2fd, line: 0x9e9e9e,
-        text: 0x212121, muted: 0x5a5a5a, accent: 0x1976d2, call: 0x0d47a1, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x1976d2,
-        bar: 0xcfcfcf, bar_text: 0x0d47a1, button: 0xffffff,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    Look {
-        name: "Blue & Amber",
-        chrome: 0x0d47a1, pane: 0xd3e0ee, field: 0xffffff, surface: 0xe3f2fd, line: 0x7fa6cf,
-        text: 0x212121, muted: 0x4f5a66, accent: 0x1976d2, call: 0x0d47a1, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0xffc107,
-        bar: 0x1976d2, bar_text: 0xffffff, button: 0xf5f5f5,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    Look {
-        name: "Purple & Teal",
-        chrome: 0x4527a0, pane: 0xddd6ec, field: 0xffffff, surface: 0xede7f6, line: 0x9575cd,
-        text: 0x212121, muted: 0x5a5566, accent: 0x673ab7, call: 0x311b92, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x00bfa5,
-        bar: 0x673ab7, bar_text: 0xffffff, button: 0xf5f5f5,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    // Black, white and one yellow bar, for a bright room.
-    Look {
-        name: "Ink & Yellow",
-        chrome: 0x212121, pane: 0xdcdcdc, field: 0xffffff, surface: 0xeeeeee, line: 0x616161,
-        text: 0x000000, muted: 0x424242, accent: 0x424242, call: 0x000000, freq: 0x000000,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0xffd600,
-        bar: 0x424242, bar_text: 0xffffff, button: 0xf5f5f5,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    // Warm, with bars that blend into the page.
-    Look {
-        name: "Sand & Indigo",
-        chrome: 0xc9bfae, pane: 0xefe8da, field: 0xfffdf7, surface: 0xe8eaf6, line: 0xa89f8f,
-        text: 0x212121, muted: 0x5c574e, accent: 0x3949ab, call: 0x283593, freq: 0x212121,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x3949ab,
-        bar: 0xd0c5b1, bar_text: 0x283593, button: 0xfffdf7,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    // Mid-tone: neither a light theme nor a dark one.
-    Look {
-        name: "Fog & Blue",
-        chrome: 0x546e7a, pane: 0xb0bec5, field: 0xeceff1, surface: 0xdce3e6, line: 0x607d8b,
-        text: 0x000000, muted: 0x37474f, accent: 0x37474f, call: 0x263238, freq: 0x000000,
-        green: 0x2e7d32, amber: 0xe65100, red: 0xb00020, magenta: 0x7b1fa2, select: 0x1565c0,
-        bar: 0x37474f, bar_text: 0xffffff, button: 0xeceff1,
-        select_text: Some(0xffffff), edge: 1.0,
-    },
-    // Dark themes on tinted grounds that are not near black.
-    Look {
-        name: "Midnight & Rose",
-        chrome: 0x1b2233, pane: 0x283044, field: 0x364058, surface: 0x445069, line: 0x6b7896,
-        text: 0xffffff, muted: 0xcdd3e0, accent: 0x9fa8da, call: 0xc5cae9, freq: 0xffffff,
-        green: 0xa5d6a7, amber: 0xffb74d, red: 0xff8a80, magenta: 0xce93d8, select: 0xf48fb1,
-        bar: 0x445069, bar_text: 0xffffff, button: 0x445069,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    Look {
-        name: "Plum & Amber",
-        chrome: 0x2a1f33, pane: 0x3a2c47, field: 0x4a3a5a, surface: 0x594869, line: 0x85749a,
-        text: 0xffffff, muted: 0xd6cde0, accent: 0xb39ddb, call: 0xd1c4e9, freq: 0xffffff,
-        green: 0xa5d6a7, amber: 0xffb74d, red: 0xff8a80, magenta: 0xce93d8, select: 0xffd54f,
-        bar: 0x594869, bar_text: 0xffffff, button: 0x594869,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    Look {
-        name: "Cocoa & Aqua",
-        chrome: 0x2b211e, pane: 0x3e302b, field: 0x4e3f39, surface: 0x5d4c45, line: 0x8d7a72,
-        text: 0xffffff, muted: 0xd7ccc8, accent: 0xbcaaa4, call: 0xefdcd5, freq: 0xffffff,
-        green: 0xa5d6a7, amber: 0xffb74d, red: 0xff8a80, magenta: 0xce93d8, select: 0x80deea,
-        bar: 0x5d4c45, bar_text: 0xffffff, button: 0x5d4c45,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    // A dark theme that is not very dark: blue-grey grounds.
-    Look {
-        name: "Dusk & Sky",
-        chrome: 0x263238, pane: 0x37474f, field: 0x455a64, surface: 0x4f6772, line: 0x78909c,
-        text: 0xffffff, muted: 0xcfd8dc, accent: 0x81d4fa, call: 0xb3e5fc, freq: 0xffffff,
-        green: 0xa5d6a7, amber: 0xffb74d, red: 0xff8a80, magenta: 0xce93d8, select: 0x81d4fa,
-        bar: 0x546e7a, bar_text: 0xffffff, button: 0x546e7a,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-    // The Material baseline dark theme: #121212 lightened by elevation.
-    Look {
-        name: "Graphite & Violet",
-        chrome: 0x121212, pane: 0x1e1e1e, field: 0x2e2e2e, surface: 0x3a3a3a, line: 0x4a4a4a,
-        text: 0xe4e4e4, muted: 0xababab, accent: 0xbb86fc, call: 0xbb86fc, freq: 0xe4e4e4,
-        green: 0x81c784, amber: 0xffb74d, red: 0xcf6679, magenta: 0xf48fb1, select: 0x03dac6,
-        bar: 0x383838, bar_text: 0xe4e4e4, button: 0x383838,
-        select_text: Some(0x000000), edge: 1.0,
-    },
-];
 
 /// The theme used until one is chosen, and when the saved choice no
 /// longer exists.
@@ -702,7 +350,7 @@ pub(super) fn default_theme() -> Theme {
 const DEFAULT_THEME: &str = "Fog & Blue";
 
 fn duos() -> impl Iterator<Item = Theme> {
-    DUOS.iter().map(|look| look.scheme().theme_with(look.name, look.hues()))
+    DUOS.iter().map(look_theme)
 }
 
 /// Themes from the palettes slogger shares with clogger.

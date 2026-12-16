@@ -4840,7 +4840,7 @@ dependencies = [
 [[package]]
 name = "theme-data"
 version = "0.1.0"
-source = "git+https://github.com/chadsbrown/theme-data#55446d7cb498958f51a45134fa486f8fe36075a0"
+source = "git+https://github.com/chadsbrown/theme-data#c46e21fbbca9ada35164406d04ca335209c97c9d"
 dependencies = [
  "iced_core",
  "toml",
