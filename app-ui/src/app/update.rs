@@ -106,6 +106,8 @@ impl App {
                     if let Some(scale) = saved.font_scale {
                         self.font_scale = scale.clamp(theme::FONT_SCALE_MIN, theme::FONT_SCALE_MAX);
                     }
+                    self.columns =
+                        super::columns::ColumnWidths::from_saved(&saved.column_widths);
                     self.font_text = saved.font_text;
                     self.font_data = saved.font_data;
                     super::fonts::apply(self.font_text.as_deref(), self.font_data.as_deref());
@@ -786,6 +788,27 @@ impl App {
                 super::fonts::apply(self.font_text.as_deref(), self.font_data.as_deref());
                 self.save_panel_layout()
             }
+            Message::ColumnDragStarted(col) => {
+                self.column_drag =
+                    Some(super::columns::ColumnDrag::new(col, self.columns.get(col)));
+                Task::none()
+            }
+            Message::ColumnDragMoved(x) => {
+                if let Some(drag) = &mut self.column_drag {
+                    let width = drag.width_at(x);
+                    self.columns.set(drag.col, width);
+                }
+                Task::none()
+            }
+            Message::ColumnDragEnded => match self.column_drag.take() {
+                Some(_) => self.save_panel_layout(),
+                None => Task::none(),
+            },
+            Message::ColumnReset(col) => {
+                self.column_drag = None;
+                self.columns.reset(col);
+                self.save_panel_layout()
+            }
             Message::ThemeSelected(t) => {
                 self.theme = t;
                 self.theme_delete_armed = false;
@@ -1381,6 +1404,7 @@ impl App {
             theme: Some(self.theme.to_string()),
             font_text: self.font_text.clone(),
             font_data: self.font_data.clone(),
+            column_widths: self.columns.to_saved(),
             pota: Some(self.pota_on),
             spot_filter: Some(super::spot_filter::to_saved(self.spot_filter.as_deref())),
         };
@@ -1963,6 +1987,24 @@ mod tests {
         assert_eq!(app.call_input, "K1ABC");
         assert_eq!(app.freq_input, "14.02500");
         assert_eq!(app.rst_sent, "579");
+    }
+
+    #[test]
+    fn dragging_a_divider_resizes_its_column_and_a_double_click_resets_it() {
+        use super::super::columns::Col;
+        let (mut app, _) = App::init();
+        let before = app.columns.get(Col::SpotCall);
+        let _ = app.update(Message::ColumnDragStarted(Col::SpotCall));
+        let _ = app.update(Message::ColumnDragMoved(400.0));
+        let _ = app.update(Message::ColumnDragMoved(430.0));
+        assert_eq!(app.columns.get(Col::SpotCall), before + 30.0);
+        let _ = app.update(Message::ColumnDragEnded);
+        assert!(app.column_drag.is_none());
+        // With no drag under way, pointer movement changes nothing.
+        let _ = app.update(Message::ColumnDragMoved(900.0));
+        assert_eq!(app.columns.get(Col::SpotCall), before + 30.0);
+        let _ = app.update(Message::ColumnReset(Col::SpotCall));
+        assert_eq!(app.columns.get(Col::SpotCall), before);
     }
 
     #[test]

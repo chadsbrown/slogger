@@ -88,6 +88,10 @@ pub struct App {
     /// `None` is the font slogger ships.
     pub(super) font_text: Option<String>,
     pub(super) font_data: Option<String>,
+    /// Table column widths the operator has changed.
+    pub(super) columns: super::columns::ColumnWidths,
+    /// The column being dragged wider or narrower, if any.
+    pub(super) column_drag: Option<super::columns::ColumnDrag>,
     /// What the Fonts dialog offers. Read when it opens.
     pub(super) font_families: theme_data::fonts::Families,
     /// The modal dialog currently open over the UI, if any.
@@ -243,6 +247,8 @@ impl App {
             font_scale: 1.0,
             font_text: None,
             font_data: None,
+            columns: Default::default(),
+            column_drag: None,
             font_families: Default::default(),
             modal: None,
             entry_draft: None,

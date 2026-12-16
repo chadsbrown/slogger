@@ -1,7 +1,8 @@
 //! UI preference persistence.
 //!
 //! The position, size, open/closed state and stacking order of every
-//! Operating panel, plus the chosen theme and text size, are written to
+//! Operating panel, plus the chosen theme, text size and table column
+//! widths, are written to
 //! `~/.local/share/slogger/ui-layout.json` whenever the operator changes
 //! one of them, and read back at boot.
 
@@ -38,6 +39,10 @@ struct LayoutFile {
     font_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     font_data: Option<String>,
+    /// Table column widths that differ from their defaults, by column
+    /// name ("spots.call").
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    column_widths: std::collections::BTreeMap<String, f32>,
     /// Whether POTA spots are switched on. Absent until the operator
     /// first presses the POTA button; `[pota] enabled` decides until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -59,6 +64,7 @@ pub struct SavedUi {
     pub theme: Option<String>,
     pub font_text: Option<String>,
     pub font_data: Option<String>,
+    pub column_widths: std::collections::BTreeMap<String, f32>,
     pub pota: Option<bool>,
     pub spot_filter: Option<String>,
 }
@@ -93,6 +99,7 @@ fn parse_layout(contents: &str) -> Option<SavedUi> {
         theme: file.theme,
         font_text: file.font_text,
         font_data: file.font_data,
+        column_widths: file.column_widths,
         pota: file.pota,
         spot_filter: file.spot_filter,
     })
@@ -114,6 +121,7 @@ pub(super) async fn save_layout(ui: SavedUi) {
         theme: ui.theme,
         font_text: ui.font_text,
         font_data: ui.font_data,
+        column_widths: ui.column_widths,
         pota: ui.pota,
         spot_filter: ui.spot_filter,
     };
@@ -151,6 +159,7 @@ mod tests {
             theme: Some("Nord".into()),
             font_text: None,
             font_data: Some("Consolas".into()),
+            column_widths: [("spots.call".to_string(), 120.0)].into(),
             pota: Some(true),
             spot_filter: Some(String::new()),
         };
@@ -165,6 +174,7 @@ mod tests {
                 theme: Some("Nord".into()),
                 font_text: None,
                 font_data: Some("Consolas".into()),
+                column_widths: [("spots.call".to_string(), 120.0)].into(),
                 pota: Some(true),
                 spot_filter: Some(String::new()),
             })
@@ -178,6 +188,7 @@ mod tests {
         assert_eq!(saved.theme, None);
         assert_eq!(saved.pota, None);
         assert_eq!(saved.spot_filter, None);
+        assert!(saved.column_widths.is_empty());
     }
 
     /// A file written before the CondX panel existed still loads, and the

@@ -304,6 +304,18 @@ fn render_theme_previews() {
     // instead of the shipped fonts.
     app.font_text = std::env::var("SLOGGER_PREVIEW_FONT_TEXT").ok();
     app.font_data = std::env::var("SLOGGER_PREVIEW_FONT_DATA").ok();
+    // SLOGGER_PREVIEW_COLUMNS="spots.call=60,recent.date=120" sets
+    // column widths as the layout file would.
+    if let Ok(spec) = std::env::var("SLOGGER_PREVIEW_COLUMNS") {
+        let saved = spec
+            .split(',')
+            .filter_map(|pair| {
+                let (name, width) = pair.split_once('=')?;
+                Some((name.trim().to_string(), width.trim().parse().ok()?))
+            })
+            .collect();
+        app.columns = super::columns::ColumnWidths::from_saved(&saved);
+    }
     super::fonts::apply(app.font_text.as_deref(), app.font_data.as_deref());
     let text_font: &'static str = match &app.font_text {
         Some(name) => Box::leak(name.clone().into_boxed_str()),

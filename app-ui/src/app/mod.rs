@@ -1,5 +1,6 @@
 mod backup;
 mod boot;
+mod columns;
 mod condx;
 mod constants;
 mod drawers;

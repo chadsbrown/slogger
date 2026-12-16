@@ -24,6 +24,7 @@ use crate::app::drawers::awards::AwardKind;
 use crate::app::focus::{
     ENTRY_CALL_ID, ENTRY_FREQ_ID, ENTRY_RST_RCVD_ID, ENTRY_RST_SENT_ID, KEYER_TEXT_ID,
 };
+use crate::app::columns::Col;
 use crate::app::greyline;
 use crate::app::message::Message;
 use crate::app::pota;
@@ -34,27 +35,15 @@ use spot_feed::Spot;
 use crate::app::state::App;
 use crate::app::theme::{
     self, MONO, ROW_TEXT, Tone, cell, cell_fill, cell_right, filled_cell,
-    label, muted, table_header, table_line,
+    label, muted, table_header, table_header_resizable, table_line,
 };
 
 pub(in crate::app) fn view(app: &App) -> Element<'_, Message> {
     super::floating::view(app, &app.panels)
 }
 
-// Column widths, shared between each table's header and its rows.
-const W_STATUS: f32 = 30.0;
-const W_AGE: f32 = 34.0;
-/// The POTA marker column, present only while POTA spots are on.
-const W_POTA: f32 = 40.0;
-const W_CALL: f32 = 96.0;
-const W_FREQ: f32 = 76.0;
-const W_BAND: f32 = 40.0;
-const W_MODE: f32 = 44.0;
-const W_ENTITY: f32 = 150.0;
-const W_DATE: f32 = 84.0;
-const W_TIME: f32 = 44.0;
-const W_PREFIX: f32 = 50.0;
-const W_CONT: f32 = 36.0;
+// CondX column widths, shared between the table's header and its rows.
+// The Spots and Recent QSOs columns are resizable: see `columns`.
 const W_BAND_GROUP: f32 = 70.0;
 const W_RATING: f32 = 56.0;
 
@@ -364,7 +353,7 @@ impl App {
         // Each header is a button: click to sort ascending, again for
         // descending, a third time to return to the default order.
         let sort = self.spots_sort;
-        let head = |name: &'static str, column: SpotColumn, width: Length, right: bool| {
+        let head = |name: &'static str, column: SpotColumn, width: Length, right: bool| -> Element<'_, Message> {
             let arrow = match sort {
                 Some(s) if s.column == column && s.ascending => "▲",
                 Some(s) if s.column == column => "▼",
@@ -397,23 +386,28 @@ impl App {
                         ..button::Style::default()
                     }
                 })
+                .into()
         };
-        let fixed = Length::Fixed;
-        let mut header = row![head("ST", SpotColumn::Status, fixed(W_STATUS), false)];
+        // Column widths, shared between the header and every row.
+        let w = |col: Col| self.columns.get(col);
+        let sized = |name: &'static str, column: SpotColumn, col: Col, right: bool| {
+            (head(name, column, Length::Fixed(w(col)), right), Some(col))
+        };
+        let mut header = vec![sized("ST", SpotColumn::Status, Col::SpotStatus, false)];
         // The POTA marker column exists only while POTA spots are on.
         if self.pota_on {
-            header = header.push(head("POTA", SpotColumn::Pota, fixed(W_POTA), false));
+            header.push(sized("POTA", SpotColumn::Pota, Col::SpotPota, false));
         }
-        let header = table_header(
-            header
-                .push(head("AGE", SpotColumn::Age, fixed(W_AGE), true))
-                .push(head("CALL", SpotColumn::Call, fixed(W_CALL), false))
-                .push(head("kHz", SpotColumn::Freq, fixed(W_FREQ), true))
-                .push(head("BAND", SpotColumn::Band, fixed(W_BAND), false))
-                .push(head("MODE", SpotColumn::Mode, fixed(W_MODE), false))
-                .push(head("ENTITY", SpotColumn::Entity, fixed(W_ENTITY), false))
-                .push(head("COMMENT", SpotColumn::Comment, Length::Fill, false)),
-        );
+        header.extend([
+            sized("AGE", SpotColumn::Age, Col::SpotAge, true),
+            sized("CALL", SpotColumn::Call, Col::SpotCall, false),
+            sized("kHz", SpotColumn::Freq, Col::SpotFreq, true),
+            sized("BAND", SpotColumn::Band, Col::SpotBand, false),
+            sized("MODE", SpotColumn::Mode, Col::SpotMode, false),
+            sized("ENTITY", SpotColumn::Entity, Col::SpotEntity, false),
+            (head("COMMENT", SpotColumn::Comment, Length::Fill, false), None),
+        ]);
+        let header = table_header_resizable(header);
 
         let mut rows = column![].spacing(0);
         for (index, (spot, info)) in recent
@@ -431,11 +425,11 @@ impl App {
             let tone = tint(|_| text::Style::default());
             let row_carries_status = theme::hues(&self.theme).status == theme::StatusLook::Row;
             let status: Element<'_, Message> = if needed && row_carries_status {
-                cell(status_label(info.status), W_STATUS).font(theme::MONO_BOLD).into()
+                cell(status_label(info.status), w(Col::SpotStatus)).font(theme::MONO_BOLD).into()
             } else if needed {
-                filled_cell(status_label(info.status), W_STATUS, Tone::Good)
+                filled_cell(status_label(info.status), w(Col::SpotStatus), Tone::Good)
             } else {
-                cell(status_label(info.status), W_STATUS).style(muted).into()
+                cell(status_label(info.status), w(Col::SpotStatus)).style(muted).into()
             };
             // A POTA activator's park goes ahead of whatever the spot
             // itself said. Owned: a POTA-only row is built here, not
@@ -446,31 +440,31 @@ impl App {
                 Some(park) => format!("{park}  ·  {said}"),
                 None => said,
             });
-            let mut cells = row![status];
+            let mut cells = theme::cells![status];
             if self.pota_on {
-                cells = cells.push(match &info.pota {
-                    Some(_) => theme::tag_cell("POTA", W_POTA),
-                    None => cell("", W_POTA).into(),
-                });
+                cells = cells.push(theme::clip(match &info.pota {
+                    Some(_) => theme::tag_cell("POTA", w(Col::SpotPota)),
+                    None => cell("", w(Col::SpotPota)).into(),
+                }));
             }
-            let cells = cells
-                .push(
-                    cell_right(age_label(now.signed_duration_since(spot.spotted_at)), W_AGE)
-                        .style(muted),
+            let fit = theme::clip;
+            let cells = cells.extend([
+                fit(cell_right(
+                    age_label(now.signed_duration_since(spot.spotted_at)),
+                    w(Col::SpotAge),
                 )
-                .push(
-                    cell(spot.call.clone(), W_CALL)
-                        .font(theme::MONO_BOLD)
-                        .style(tint(theme::call)),
-                )
-                .push(cell_right(khz(spot.freq_hz as i64), W_FREQ).style(tint(theme::freq)))
-                .push(
-                    cell(info.band.map(|b| b.as_adif()).unwrap_or(""), W_BAND)
-                        .style(tint(theme::band)),
-                )
-                .push(cell(spot.mode.clone().unwrap_or_default(), W_MODE).style(tint(theme::mode)))
-                .push(cell(info.country.clone().unwrap_or_default(), W_ENTITY).style(tone))
-                .push(comment);
+                .style(muted)),
+                fit(cell(spot.call.clone(), w(Col::SpotCall))
+                    .font(theme::MONO_BOLD)
+                    .style(tint(theme::call))),
+                fit(cell_right(khz(spot.freq_hz as i64), w(Col::SpotFreq)).style(tint(theme::freq))),
+                fit(cell(info.band.map(|b| b.as_adif()).unwrap_or(""), w(Col::SpotBand))
+                    .style(tint(theme::band))),
+                fit(cell(spot.mode.clone().unwrap_or_default(), w(Col::SpotMode))
+                    .style(tint(theme::mode))),
+                fit(cell(info.country.clone().unwrap_or_default(), w(Col::SpotEntity)).style(tone)),
+                comment,
+            ]);
             let is_target = target_dxcc_id.is_some() && info.dxcc_id == target_dxcc_id;
             let line = theme::table_row_at(
                 &self.theme,
@@ -511,34 +505,38 @@ impl App {
         if self.recent.is_empty() {
             return label("No QSOs logged yet.").into();
         }
-        let header = table_header(row![
-            cell("DATE", W_DATE),
-            cell("UTC", W_TIME),
-            cell("CALL", W_CALL),
-            cell_right("kHz", W_FREQ),
-            cell("BAND", W_BAND),
-            cell("MODE", W_MODE),
-            cell("PFX", W_PREFIX),
-            cell("CONT", W_CONT),
-            cell_fill("CQ"),
+        let w = |col: Col| self.columns.get(col);
+        let head = |name: &'static str, col: Col| (cell(name, w(col)).into(), Some(col));
+        let header = table_header_resizable(vec![
+            head("DATE", Col::RecentDate),
+            head("UTC", Col::RecentTime),
+            head("CALL", Col::RecentCall),
+            (cell_right("kHz", w(Col::RecentFreq)).into(), Some(Col::RecentFreq)),
+            head("BAND", Col::RecentBand),
+            head("MODE", Col::RecentMode),
+            head("PFX", Col::RecentPrefix),
+            head("CONT", Col::RecentCont),
+            (cell_fill("CQ"), None),
         ]);
         let mut rows = column![].spacing(0);
         for (index, q) in self.recent.iter().enumerate() {
-            let cells = row![
-                cell(q.qso_begin.format("%Y-%m-%d").to_string(), W_DATE).style(muted),
-                cell(q.qso_begin.format("%H:%M").to_string(), W_TIME),
-                cell(q.call.as_str(), W_CALL)
+            let cells = theme::cells![
+                cell(q.qso_begin.format("%Y-%m-%d").to_string(), w(Col::RecentDate)).style(muted),
+                cell(q.qso_begin.format("%H:%M").to_string(), w(Col::RecentTime)),
+                cell(q.call.as_str(), w(Col::RecentCall))
                     .font(theme::MONO_BOLD)
                     .style(theme::call),
-                cell_right(q.freq_hz.map(khz).unwrap_or_default(), W_FREQ).style(theme::freq),
-                cell(q.band.map(|b| b.as_adif()).unwrap_or(""), W_BAND).style(theme::band),
+                cell_right(q.freq_hz.map(khz).unwrap_or_default(), w(Col::RecentFreq))
+                    .style(theme::freq),
+                cell(q.band.map(|b| b.as_adif()).unwrap_or(""), w(Col::RecentBand))
+                    .style(theme::band),
                 cell(
                     q.mode.as_ref().map(|m| m.as_adif().to_string()).unwrap_or_default(),
-                    W_MODE
+                    w(Col::RecentMode)
                 )
                 .style(theme::mode),
-                cell(q.dxcc_prefix.as_deref().unwrap_or(""), W_PREFIX),
-                cell(q.continent.as_deref().unwrap_or(""), W_CONT),
+                cell(q.dxcc_prefix.as_deref().unwrap_or(""), w(Col::RecentPrefix)),
+                cell(q.continent.as_deref().unwrap_or(""), w(Col::RecentCont)),
                 cell_fill(q.cq_zone.map(|z| z.to_string()).unwrap_or_default()),
             ];
             rows = rows.push(theme::table_row_at(

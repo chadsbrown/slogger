@@ -60,6 +60,10 @@ impl App {
         {
             subs.push(iced::event::listen_with(panel_drag_event));
         }
+        // Likewise while a table column is being dragged.
+        if self.column_drag.is_some() {
+            subs.push(iced::event::listen_with(column_drag_event));
+        }
         if self.spots_active {
             subs.push(Subscription::run(spot_events_stream).map(Message::SpotEvent));
         }
@@ -134,6 +138,23 @@ fn panel_drag_event(
         }
         iced::Event::Mouse(Event::ButtonReleased(Button::Left) | Event::CursorLeft) => {
             Some(Message::PanelPointerReleased)
+        }
+        _ => None,
+    }
+}
+
+fn column_drag_event(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    use iced::mouse::{Button, Event};
+    match event {
+        iced::Event::Mouse(Event::CursorMoved { position }) => {
+            Some(Message::ColumnDragMoved(position.x))
+        }
+        iced::Event::Mouse(Event::ButtonReleased(Button::Left) | Event::CursorLeft) => {
+            Some(Message::ColumnDragEnded)
         }
         _ => None,
     }

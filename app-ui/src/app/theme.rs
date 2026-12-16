@@ -11,10 +11,11 @@ use std::sync::{LazyLock, RwLock};
 
 use iced::theme::Palette;
 use iced::theme::palette::{Extended, Pair};
-use iced::widget::{Row, Text, button, container, text};
+use iced::widget::{Row, Space, Text, button, container, mouse_area, text};
 use iced::{Border, Color, Element, Font, Length, Theme};
 use theme_data::{Accents, contrast, dark, is_yaml, legible, mix, theme_files, title_case};
 
+use super::columns::Col;
 use super::message::Message;
 
 /// Font for anything columnar or numeric: callsigns, frequencies, tables.
@@ -1015,6 +1016,74 @@ pub(super) fn table_header<'a>(cells: Row<'a, Message>) -> Element<'a, Message> 
         })
         .into()
 }
+
+/// A table header whose columns can be dragged wider or narrower. Each
+/// cell comes with the column it heads; the divider after it resizes
+/// that column, and a double-click there restores its default width.
+/// Cells with no column (the last, stretchy one) get no divider.
+///
+/// Lines up with [`table_row`]: a divider is as wide as the gap between
+/// a row's cells.
+pub(super) fn table_header_resizable<'a>(
+    cells: Vec<(Element<'a, Message>, Option<Col>)>,
+) -> Element<'a, Message> {
+    let last = cells.len().saturating_sub(1);
+    let mut header = Row::new().align_y(iced::Alignment::Center);
+    for (index, (cell, col)) in cells.into_iter().enumerate() {
+        header = header.push(clip(cell));
+        if index < last {
+            header = header.push(match col {
+                Some(col) => divider(col),
+                None => Space::new().width(CELL_SPACING).into(),
+            });
+        }
+    }
+    container(header)
+        .padding(ROW_PADDING)
+        .width(Length::Fill)
+        .style(|theme: &Theme| container::Style {
+            text_color: Some(hues(theme).muted),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The draggable divider at a column's right edge: a hairline in the
+/// middle of the gap, with the whole gap as its handle.
+fn divider<'a>(col: Col) -> Element<'a, Message> {
+    // As tall as a line of header text.
+    let height = ROW_TEXT * 1.3;
+    let line = container(Space::new().width(1).height(height)).style(|theme: &Theme| {
+        container::Style {
+            background: Some(theme.extended_palette().background.strong.color.into()),
+            ..container::Style::default()
+        }
+    });
+    mouse_area(
+        container(line)
+            .width(CELL_SPACING)
+            .align_x(iced::alignment::Horizontal::Center),
+    )
+    .on_press(Message::ColumnDragStarted(col))
+    .on_double_click(Message::ColumnReset(col))
+    .interaction(iced::mouse::Interaction::ResizingHorizontally)
+    .into()
+}
+
+/// Keeps a cell's text inside the cell. Text does not clip itself, so a
+/// column dragged narrower than its content would otherwise spill over
+/// the next one.
+pub(super) fn clip<'a>(cell: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    container(cell).clip(true).into()
+}
+
+/// A row of table cells, each clipped to its column.
+macro_rules! cells {
+    ($($cell:expr),* $(,)?) => {
+        iced::widget::row![$($crate::app::theme::clip($cell)),*]
+    };
+}
+pub(super) use cells;
 
 /// A clickable table row. `highlighted` rows get a persistent background
 /// (the QSO being edited, a spot matching the award target).

@@ -95,6 +95,14 @@ pub enum Message {
     FontScaleReset,
     /// A font chosen in the Fonts dialog.
     FontPicked(super::fonts::FontKind, super::fonts::FontChoice),
+    /// The pointer went down on the divider at a column's right edge.
+    ColumnDragStarted(super::columns::Col),
+    /// Pointer moved while a column is being dragged (window x).
+    ColumnDragMoved(f32),
+    /// Pointer released: the column drag, if any, is over.
+    ColumnDragEnded,
+    /// A column's divider was double-clicked: back to its default width.
+    ColumnReset(super::columns::Col),
     ThemeSelected(iced::Theme),
     /// Open the theme editor on the theme in use: on a new copy of it,
     /// or (for a theme of the user's own, when `copy` is false) on the

@@ -20,7 +20,10 @@ use station_resolver::Resolver;
 use crate::app::helpers::service_name;
 use crate::app::message::Message;
 use crate::app::state::App;
-use crate::app::theme::{self, cell, cell_fill, label, muted, table_header, table_row};
+use crate::app::columns::Col;
+use crate::app::theme::{
+    self, cell, cell_fill, label, muted, table_header_resizable, table_row,
+};
 use radio_core::{Qso, QsoId};
 
 /// Identifies one of the 5 confirmation services. Used as the filter
@@ -453,14 +456,6 @@ pub(in crate::app) fn view_pending_pane(app: &App) -> Element<'_, Message> {
     .into()
 }
 
-// Column widths for the Confirmations table, in the monospace cell font.
-const W_CONFIRMED: f32 = 84.0;
-const W_SERVICE: f32 = 70.0;
-const W_CALL: f32 = 96.0;
-const W_QSO_TIME: f32 = 128.0;
-const W_BAND: f32 = 40.0;
-const W_MODE: f32 = 44.0;
-
 pub(in crate::app) fn view_confirmations_pane(app: &App) -> Element<'_, Message> {
     let state = &app.qsl_view;
     let mut out = column![].spacing(4);
@@ -477,34 +472,36 @@ pub(in crate::app) fn view_confirmations_pane(app: &App) -> Element<'_, Message>
         return out.push(label("No confirmations yet.")).into();
     }
 
-    let header = table_header(row![
-        cell("CONFIRMED", W_CONFIRMED),
-        cell("SERVICE", W_SERVICE),
-        cell("CALL", W_CALL),
-        cell("QSO UTC", W_QSO_TIME),
-        cell("BAND", W_BAND),
-        cell("MODE", W_MODE),
-        cell_fill("ENTITY"),
+    let w = |col: Col| app.columns.get(col);
+    let head = |name: &'static str, col: Col| (cell(name, w(col)).into(), Some(col));
+    let header = table_header_resizable(vec![
+        head("CONFIRMED", Col::ConfirmedOn),
+        head("SERVICE", Col::ConfirmedService),
+        head("CALL", Col::ConfirmedCall),
+        head("QSO UTC", Col::ConfirmedQsoTime),
+        head("BAND", Col::ConfirmedBand),
+        head("MODE", Col::ConfirmedMode),
+        (cell_fill("ENTITY"), None),
     ]);
     let mut list = column![].spacing(0);
     for r in rows {
         let c = &r.confirmation;
-        let cells = row![
+        let cells = theme::cells![
             cell(
                 c.confirmed_at
                     .map(|t| t.format("%Y-%m-%d").to_string())
                     .unwrap_or_else(|| "—".into()),
-                W_CONFIRMED
+                w(Col::ConfirmedOn)
             ),
-            cell(service_name(&c.service), W_SERVICE),
-            cell(c.call.as_str(), W_CALL)
+            cell(service_name(&c.service), w(Col::ConfirmedService)),
+            cell(c.call.as_str(), w(Col::ConfirmedCall))
                 .font(theme::MONO_BOLD)
                 .style(theme::call),
-            cell(c.qso_begin.format("%Y-%m-%d %H:%M").to_string(), W_QSO_TIME).style(muted),
-            cell(c.band.map(|b| b.as_adif()).unwrap_or(""), W_BAND).style(theme::band),
+            cell(c.qso_begin.format("%Y-%m-%d %H:%M").to_string(), w(Col::ConfirmedQsoTime)).style(muted),
+            cell(c.band.map(|b| b.as_adif()).unwrap_or(""), w(Col::ConfirmedBand)).style(theme::band),
             cell(
                 c.mode.as_ref().map(|m| m.as_adif().to_string()).unwrap_or_default(),
-                W_MODE
+                w(Col::ConfirmedMode)
             )
             .style(theme::mode),
             cell_fill(r.entity.as_str()),
