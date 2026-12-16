@@ -13,7 +13,10 @@ use iced::theme::Palette;
 use iced::theme::palette::{Extended, Pair};
 use iced::widget::{Row, Space, Text, button, container, mouse_area, text};
 use iced::{Border, Color, Element, Font, Length, Theme};
-use theme_data::{Accents, DUOS, LOOKS, Look, contrast, dark, is_yaml, legible, mix, theme_files, title_case};
+use theme_data::{
+    Accents, DUOS, LOOKS, Look, contrast, dark, distinct_hues, is_yaml, legible, mix, theme_files,
+    title_case,
+};
 
 use super::columns::Col;
 use super::message::Message;
@@ -102,13 +105,35 @@ impl Scheme {
     /// The colours table text is drawn in, each made readable on this
     /// scheme's background.
     fn hues(&self) -> Hues {
+        self.hues_from(&[self.orange, self.cyan, self.magenta, self.accent])
+    }
+
+    /// [`Scheme::hues`], with callsigns, frequencies, bands and modes
+    /// coloured from `spare` in that order.
+    ///
+    /// A kind of data is only worth colouring if the colour says which
+    /// kind it is, so a hue too close to one already taken is passed
+    /// over and one is made in its place. Where a scheme has no colour
+    /// to give, bands and modes stay in the text colour.
+    fn hues_from(&self, spare: &[Color]) -> Hues {
         let on = |c| legible(c, self.background, 4.5);
+        let picked = distinct_hues(
+            4,
+            spare,
+            &DATA_HUES,
+            &[],
+            self.accent,
+            dark(self.background),
+        );
+        let pick = |i: usize, fallback: Color| on(picked.get(i).copied().unwrap_or(fallback));
+        let pane = self.surface;
         Hues {
             muted: on(self.muted),
-            call: on(self.orange),
-            freq: on(self.cyan),
-            band: on(self.magenta),
-            mode: on(self.accent),
+            call: pick(0, self.orange),
+            freq: pick(1, self.cyan),
+            band: pick(2, self.text),
+            mode: pick(3, self.text),
+            strip: strip_of(pane, self.accent, self.text, legible(self.muted, self.background, 4.5)),
             select: mix(self.background, self.accent, 0.25),
             select_text: None,
             hover: self.surface,
@@ -206,6 +231,21 @@ fn accents_of(p: Palette) -> Accents {
     }
 }
 
+/// The hues made for callsigns, frequencies, bands and modes, in that
+/// order, when a palette has none of its own to tell them apart with:
+/// slogger's own orange, cyan, magenta and blue, then a green.
+const DATA_HUES: [f32; 5] = [28.0, 185.0, 300.0, 225.0, 150.0];
+
+/// The bottom bar's ground: the pane, leaning to the accent as far as
+/// the text and dim text on it stay easy to read.
+fn strip_of(pane: Color, accent: Color, text: Color, muted: Color) -> Color {
+    [0.16, 0.12, 0.08, 0.04]
+        .into_iter()
+        .map(|tint| mix(pane, accent, tint))
+        .find(|&strip| contrast(text, strip) >= 4.6 && contrast(muted, strip) >= 3.0)
+        .unwrap_or(pane)
+}
+
 /// Text colours for the kinds of data the tables show.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Hues {
@@ -242,6 +282,8 @@ pub(super) struct Hues {
     /// The body of a pane or panel. Tables and entry fields inside it sit
     /// on the theme's background, a third tone.
     pub(super) pane: Color,
+    /// The bottom bar.
+    pub(super) strip: Color,
     /// A push button's face, and the text on it.
     pub(super) button: Color,
     pub(super) button_text: Color,
@@ -283,7 +325,9 @@ pub(super) fn hues(theme: &Theme) -> Hues {
     HUES.read()
         .ok()
         .and_then(|hues| hues.get(&theme.to_string()).copied())
-        .unwrap_or_else(|| Scheme::from_palette(theme.palette()).hues())
+        // A six-colour palette's other hues are blends of its six, too
+        // muddy to tell data apart by, so they are made instead.
+        .unwrap_or_else(|| Scheme::from_palette(theme.palette()).hues_from(&[]))
 }
 
 const fn rgb(hex: u32) -> Color {
@@ -329,6 +373,7 @@ fn look_hues(look: &Look) -> Hues {
         rig_text: rgb(look.bar_text),
         chrome: rgb(look.chrome),
         pane: rgb(look.pane),
+        strip: rgb(look.pane),
         button: rgb(look.button),
         button_text: rgb(look.text),
         good: rgb(look.green),
@@ -856,12 +901,14 @@ pub(super) fn canvas_style(theme: &Theme) -> container::Style {
     }
 }
 
-/// The bottom status bar: a pane-coloured band across the foot of the
-/// window, with no frame of its own.
+/// The bottom status bar: a band across the foot of the window, with
+/// no frame of its own. Its ground leans from the pane's towards the
+/// accent, so the bar reads as part of the window and not as one more
+/// pane.
 pub(super) fn strip_style(theme: &Theme) -> container::Style {
     container::Style {
         text_color: Some(theme.palette().text),
-        background: Some(hues(theme).pane.into()),
+        background: Some(hues(theme).strip.into()),
         ..container::Style::default()
     }
 }
@@ -1215,6 +1262,40 @@ cyan = "#2DD5B7"
                 + theme_data::COMMUNITY.len()
                 + Theme::ALL.len()
         );
+    }
+
+    /// Callsigns, frequencies, bands and modes are coloured so each can
+    /// be told from the others: in every theme built from a palette, no
+    /// two of them share a hue.
+    #[test]
+    fn data_kinds_are_told_apart_by_hue_in_every_palette_theme() {
+        let palettes = schemes(theme_data::bundled())
+            .chain(schemes(theme_data::community()))
+            .chain(Theme::ALL.iter().cloned())
+            .chain([app_theme()]);
+        for theme in palettes {
+            let h = hues(&theme);
+            let kinds = [("call", h.call), ("freq", h.freq), ("band", h.band), ("mode", h.mode)];
+            for (i, (what, color)) in kinds.iter().enumerate() {
+                let [hue, sat, _] = to_hsl(*color);
+                for (other, c) in &kinds[..i] {
+                    let [other_hue, other_sat, _] = to_hsl(*c);
+                    assert!(
+                        sat < 0.15 || other_sat < 0.15 || theme_data::hue_gap(hue, other_hue) > 15.0,
+                        "{theme}: {what} and {other} look alike"
+                    );
+                }
+            }
+            // The bottom bar's tint never costs its text: it reads as
+            // well there as on a pane, or well enough.
+            let text = theme.palette().text;
+            let floor = |ink: Color, enough: f32| contrast(ink, h.pane).min(enough);
+            assert!(contrast(text, h.strip) >= floor(text, 4.5), "{theme}: text on the bottom bar");
+            assert!(
+                contrast(h.muted, h.strip) >= floor(h.muted, 2.8),
+                "{theme}: dim text on the bottom bar"
+            );
+        }
     }
 
     #[test]

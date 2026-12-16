@@ -19,6 +19,7 @@ pub enum Role {
     Field,
     Hover,
     Border,
+    Strip,
     Text,
     Muted,
     Bar,
@@ -41,7 +42,7 @@ pub enum Role {
 }
 
 impl Role {
-    pub(in crate::app) const COUNT: usize = 24;
+    pub(in crate::app) const COUNT: usize = 25;
 
     /// Every role, in file and editor order.
     pub(in crate::app) const ALL: [Role; Role::COUNT] = [
@@ -50,6 +51,7 @@ impl Role {
         Role::Field,
         Role::Hover,
         Role::Border,
+        Role::Strip,
         Role::Text,
         Role::Muted,
         Role::Bar,
@@ -79,6 +81,7 @@ impl Role {
             Role::Field => "field",
             Role::Hover => "hover",
             Role::Border => "border",
+            Role::Strip => "toolbar",
             Role::Text => "text",
             Role::Muted => "muted",
             Role::Bar => "bar",
@@ -109,6 +112,7 @@ impl Role {
             Role::Field => "Tables and fields",
             Role::Hover => "Row under the pointer",
             Role::Border => "Borders",
+            Role::Strip => "Bottom bar",
             Role::Text => "Text",
             Role::Muted => "Dim text",
             Role::Bar => "Title bars, active tab",
@@ -134,7 +138,12 @@ impl Role {
     /// The heading the editor lists it under.
     pub(in crate::app) fn group(self) -> &'static str {
         match self {
-            Role::Frame | Role::Pane | Role::Field | Role::Hover | Role::Border => "GROUNDS",
+            Role::Frame
+            | Role::Pane
+            | Role::Field
+            | Role::Hover
+            | Role::Border
+            | Role::Strip => "GROUNDS",
             Role::Text | Role::Muted => "TEXT",
             Role::Bar
             | Role::BarText
@@ -238,6 +247,7 @@ impl Spec {
                 Role::Field => field,
                 Role::Hover => h.hover,
                 Role::Border => border,
+                Role::Strip => h.strip,
                 Role::Text => text,
                 Role::Muted => h.muted,
                 Role::Bar => h.bar,
@@ -301,6 +311,7 @@ impl Spec {
             rig_text: c(Role::RigText),
             chrome: c(Role::Frame),
             pane: c(Role::Pane),
+            strip: c(Role::Strip),
             button: c(Role::Button),
             button_text: c(Role::ButtonText),
             good: c(Role::Good),
@@ -327,6 +338,7 @@ impl Spec {
         reads(Role::Text, Role::Field, 4.5);
         reads(Role::Text, Role::Pane, 4.5);
         reads(Role::Text, Role::Control, 4.5);
+        reads(Role::Text, Role::Strip, 4.5);
         reads(Role::Muted, Role::Field, 3.0);
         reads(Role::Muted, Role::Pane, 3.0);
         reads(Role::BarText, Role::Bar, 4.5);
@@ -462,6 +474,11 @@ impl Spec {
             }
         }
         spec.one_ink = given(Role::SelectionText).is_some();
+        // A file written before the bottom bar had a colour of its own
+        // keeps the bar it had: the pane's.
+        if given(Role::Strip).is_none() {
+            spec.set(Role::Strip, spec.get(Role::Pane));
+        }
 
         if let Some(value) = table.get("border_width") {
             let width = value
