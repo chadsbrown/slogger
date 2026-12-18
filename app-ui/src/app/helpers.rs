@@ -57,11 +57,12 @@ pub(super) fn default_freq_for_band(band: Band) -> Option<i64> {
     Some((mhz * 1_000_000.0) as i64)
 }
 
-/// The signal report a QSO starts with: 599 on CW, where the report has
-/// a tone digit, and 59 otherwise.
+/// The signal report a QSO starts with: 599 on CW, RTTY and PSK, where
+/// the report has a tone digit, and 59 otherwise.
 pub(super) fn default_rst(mode: Option<&radio_core::Mode>) -> &'static str {
+    use radio_core::Mode;
     match mode {
-        Some(radio_core::Mode::CW) => "599",
+        Some(Mode::CW | Mode::RTTY | Mode::PSK) => "599",
         _ => "59",
     }
 }

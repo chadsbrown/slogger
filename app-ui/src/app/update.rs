@@ -1413,7 +1413,8 @@ impl App {
     }
 
     /// Changes the entry form's mode. A signal report still at the old
-    /// mode's default follows to the new mode's (59 on phone, 599 on CW);
+    /// mode's default follows to the new mode's (59 on phone, 599 on CW,
+    /// RTTY and PSK);
     /// one the operator has typed is left alone.
     fn set_mode(&mut self, mode: Mode) {
         let old = default_rst(self.mode.as_ref());
@@ -1966,6 +1967,11 @@ mod tests {
         assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("59", "579"));
         report(&mut app, 14_030_000, "CW");
         assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("599", "579"));
+        // RTTY and PSK take 599 too; FT8 does not.
+        for (mode, sent) in [(Mode::SSB, "59"), (Mode::RTTY, "599"), (Mode::FT8, "59"), (Mode::PSK, "599")] {
+            let _ = app.update(Message::ModeChanged(mode));
+            assert_eq!(app.rst_sent, sent);
+        }
     }
 
     #[test]
