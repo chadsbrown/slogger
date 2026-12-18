@@ -13,6 +13,7 @@ use wsjtx_bridge::WsjtxMessage;
 use super::boot::{create_qso, import_adif_file, refresh, save_location};
 use super::constants::SPOT_HISTORY_LIMIT;
 use super::helpers::{
+    default_rst,
     default_freq_for_band, option_from_str, parse_mhz_to_hz, station_call_from_config,
 };
 use super::focus::focus_call;
@@ -168,7 +169,7 @@ impl App {
                 Task::none()
             }
             Message::ModeChanged(m) => {
-                self.mode = Some(m);
+                self.set_mode(m);
                 Task::none()
             }
             Message::FreqChanged(s) => {
@@ -1411,6 +1412,20 @@ impl App {
         Task::perform(save_layout(ui), |()| Message::LayoutSaveCompleted)
     }
 
+    /// Changes the entry form's mode. A signal report still at the old
+    /// mode's default follows to the new mode's (59 on phone, 599 on CW);
+    /// one the operator has typed is left alone.
+    fn set_mode(&mut self, mode: Mode) {
+        let old = default_rst(self.mode.as_ref());
+        let new = default_rst(Some(&mode));
+        for report in [&mut self.rst_sent, &mut self.rst_rcvd] {
+            if report == old {
+                *report = new.into();
+            }
+        }
+        self.mode = Some(mode);
+    }
+
     fn set_font_scale(&mut self, scale: f32) -> Task<Message> {
         // Round to the step so repeated presses don't drift (0.1 is not
         // exact in binary).
@@ -1683,7 +1698,7 @@ impl App {
             // leave the operator's choice alone instead.
             let mode = Mode::from_adif(mode_str);
             if !matches!(mode, Mode::Other(_)) {
-                self.mode = Some(mode);
+                self.set_mode(mode);
             }
         }
         if band_changed {
@@ -1709,7 +1724,7 @@ impl App {
             }
         }
         if let Some(mode_str) = snap.mode.as_deref() {
-            self.mode = Some(Mode::from_adif(mode_str));
+            self.set_mode(Mode::from_adif(mode_str));
         }
         Task::none()
     }
@@ -1737,7 +1752,7 @@ impl App {
             self.band = Some(b);
         }
         if let Some(mode_str) = spot.mode.as_deref() {
-            self.mode = Some(Mode::from_adif(mode_str));
+            self.set_mode(Mode::from_adif(mode_str));
         }
 
         // If the active rig is connected, push freq + mode immediately.
@@ -1936,6 +1951,21 @@ mod tests {
         assert_eq!(app.freq_input, "7.00500");
         assert_eq!(app.band, Some(Band::M40));
         assert_eq!(app.mode, Some(Mode::CW));
+    }
+
+    #[test]
+    fn untouched_signal_reports_follow_the_mode() {
+        let mut app = app_with_rig();
+        assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("59", "59"));
+        let _ = app.update(Message::ModeChanged(Mode::CW));
+        assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("599", "599"));
+        // A report the operator typed stays; the other still follows.
+        app.rst_rcvd = "579".into();
+        report(&mut app, 14_250_000, "USB");
+        assert_eq!(app.mode, Some(Mode::SSB));
+        assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("59", "579"));
+        report(&mut app, 14_030_000, "CW");
+        assert_eq!((app.rst_sent.as_str(), app.rst_rcvd.as_str()), ("599", "579"));
     }
 
     #[test]

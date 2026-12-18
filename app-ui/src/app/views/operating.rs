@@ -26,6 +26,7 @@ use crate::app::focus::{
 };
 use crate::app::columns::Col;
 use crate::app::greyline;
+use crate::app::helpers::default_rst;
 use crate::app::message::Message;
 use crate::app::pota;
 use crate::app::spots::{
@@ -101,7 +102,7 @@ impl App {
             ),
             field(
                 "SENT",
-                text_input("59", &self.rst_sent)
+                text_input(default_rst(self.mode.as_ref()), &self.rst_sent)
                     .id(Id::new(ENTRY_RST_SENT_ID))
                     .on_input(Message::RstSentChanged)
                     .on_submit(Message::LogPressed)
@@ -111,7 +112,7 @@ impl App {
             ),
             field(
                 "RCVD",
-                text_input("59", &self.rst_rcvd)
+                text_input(default_rst(self.mode.as_ref()), &self.rst_rcvd)
                     .id(Id::new(ENTRY_RST_RCVD_ID))
                     .on_input(Message::RstRcvdChanged)
                     .on_submit(Message::LogPressed)
