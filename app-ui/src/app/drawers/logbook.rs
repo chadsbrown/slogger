@@ -350,7 +350,7 @@ impl App {
             ]),
         ];
         let mut rows = column![].spacing(0);
-        for q in &state.results {
+        for (index, q) in state.results.iter().enumerate() {
             let id = q.id;
             let is_selected = state.selected.contains(&id);
             let cells = theme::cells![
@@ -376,11 +376,13 @@ impl App {
                             .size(14)
                     )
                     .width(TICK),
-                    theme::table_row(
+                    theme::table_row_at(
                         &self.theme,
                         cells,
                         Message::QsoSelected(id),
                         self.editing_qso == Some(id),
+                        index,
+                        None,
                     ),
                 ]
                 .align_y(iced::Alignment::Center),

@@ -189,7 +189,7 @@ impl App {
         let yes_no = |yes: bool| if yes { "yes" } else { "no" };
         let mut rows = column![].spacing(0);
         let kind = state.selected_kind.0;
-        for unit in &units {
+        for (index, unit) in units.iter().enumerate() {
             let key = unit.key.clone();
             let is_target = matches!(
                 &state.target_unit,
@@ -207,7 +207,14 @@ impl App {
             } else {
                 Message::AwardsSetTarget(TargetUnit { kind, key })
             };
-            rows = rows.push(theme::table_row(&self.theme, cells, on_press, is_target));
+            rows = rows.push(theme::table_row_at(
+                &self.theme,
+                cells,
+                on_press,
+                is_target,
+                index,
+                None,
+            ));
         }
         if units.is_empty() {
             rows = rows.push(text("(no entries)").size(12));
