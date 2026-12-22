@@ -39,10 +39,17 @@ pub enum Col {
     ConfirmedQsoTime,
     ConfirmedBand,
     ConfirmedMode,
+    LogTime,
+    LogCall,
+    LogBand,
+    LogMode,
+    AwardKey,
+    AwardWorked,
+    AwardConfirmed,
 }
 
 impl Col {
-    pub(super) const ALL: [Col; 22] = [
+    pub(super) const ALL: [Col; 29] = [
         Col::SpotStatus,
         Col::SpotPota,
         Col::SpotAge,
@@ -65,6 +72,13 @@ impl Col {
         Col::ConfirmedQsoTime,
         Col::ConfirmedBand,
         Col::ConfirmedMode,
+        Col::LogTime,
+        Col::LogCall,
+        Col::LogBand,
+        Col::LogMode,
+        Col::AwardKey,
+        Col::AwardWorked,
+        Col::AwardConfirmed,
     ];
 
     /// The width the column has until the operator changes it.
@@ -73,10 +87,10 @@ impl Col {
             Col::SpotStatus => 30.0,
             Col::SpotPota => 40.0,
             Col::SpotAge => 34.0,
-            Col::SpotCall | Col::RecentCall | Col::ConfirmedCall => 96.0,
+            Col::SpotCall | Col::RecentCall | Col::ConfirmedCall | Col::LogCall => 96.0,
             Col::SpotFreq | Col::RecentFreq => 76.0,
-            Col::SpotBand | Col::RecentBand | Col::ConfirmedBand => 40.0,
-            Col::SpotMode | Col::RecentMode | Col::ConfirmedMode => 44.0,
+            Col::SpotBand | Col::RecentBand | Col::ConfirmedBand | Col::LogBand => 40.0,
+            Col::SpotMode | Col::RecentMode | Col::ConfirmedMode | Col::LogMode => 44.0,
             Col::SpotEntity => 150.0,
             Col::RecentDate | Col::ConfirmedOn => 84.0,
             Col::RecentTime => 44.0,
@@ -84,6 +98,10 @@ impl Col {
             Col::RecentCont => 36.0,
             Col::ConfirmedService => 70.0,
             Col::ConfirmedQsoTime => 128.0,
+            Col::LogTime => 156.0,
+            Col::AwardKey => 70.0,
+            Col::AwardWorked => 60.0,
+            Col::AwardConfirmed => 84.0,
         }
     }
 
@@ -112,6 +130,13 @@ impl Col {
             Col::ConfirmedQsoTime => "confirmations.qso_time",
             Col::ConfirmedBand => "confirmations.band",
             Col::ConfirmedMode => "confirmations.mode",
+            Col::LogTime => "logbook.time",
+            Col::LogCall => "logbook.call",
+            Col::LogBand => "logbook.band",
+            Col::LogMode => "logbook.mode",
+            Col::AwardKey => "awards.key",
+            Col::AwardWorked => "awards.worked",
+            Col::AwardConfirmed => "awards.confirmed",
         }
     }
 }

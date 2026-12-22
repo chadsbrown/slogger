@@ -8,7 +8,8 @@
 use std::collections::HashSet;
 
 use iced::widget::{
-    button, checkbox, column, pick_list, row, rule, scrollable, text, text_input,
+    Space, button, checkbox, column, container, pick_list, row, rule, scrollable, table, text,
+    text_input,
 };
 use iced::{Element, Length};
 use chrono::{DateTime, Utc};
@@ -18,6 +19,7 @@ use logbook_domain::{
 };
 use radio_core::{Band, Mode, PropagationMode, QsoId, StationLocation};
 
+use crate::app::columns::Col;
 use crate::app::constants::{BANDS, modes};
 use crate::app::helpers::service_name;
 use crate::app::message::Message;
@@ -332,46 +334,66 @@ impl App {
             None => column![].into(),
         };
 
-        let mut list = column![row![
-            text("").width(Length::Fixed(20.0)),
-            text("Time UTC").width(Length::Fixed(160.0)),
-            text("Call").width(Length::Fixed(100.0)),
-            text("Band").width(Length::Fixed(50.0)),
-            text("Mode").width(Length::Fixed(50.0)),
-            text("DXCC").width(Length::Fill),
-        ]
-        .spacing(4)]
-        .spacing(2);
+        // The tick box sits outside the table row, so the header starts
+        // the same distance in.
+        const TICK: f32 = 24.0;
+        let w = |col: Col| self.columns.get(col);
+        let head = |name: &'static str, col: Col| (theme::cell(name, w(col)).into(), Some(col));
+        let header = row![
+            Space::new().width(TICK),
+            theme::table_header_resizable(vec![
+                head("TIME UTC", Col::LogTime),
+                head("CALL", Col::LogCall),
+                head("BAND", Col::LogBand),
+                head("MODE", Col::LogMode),
+                (theme::cell_fill("DXCC"), None),
+            ]),
+        ];
+        let mut rows = column![].spacing(0);
         for q in &state.results {
             let id = q.id;
             let is_selected = state.selected.contains(&id);
-            let summary_label = format!(
-                "{:<19}  {:<10}  {:<5}  {:<5}  {}",
-                q.qso_begin.format("%Y-%m-%d %H:%M:%S"),
-                q.call.as_str(),
-                q.band.map(|b| b.as_adif().to_string()).unwrap_or_default(),
-                q.mode
-                    .as_ref()
-                    .map(|m| m.as_adif().to_string())
-                    .unwrap_or_default(),
-                q.dxcc_prefix.as_deref().unwrap_or(""),
-            );
-            list = list.push(
+            let cells = theme::cells![
+                theme::cell(q.qso_begin.format("%Y-%m-%d %H:%M:%S").to_string(), w(Col::LogTime))
+                    .style(theme::muted),
+                theme::cell(q.call.as_str(), w(Col::LogCall))
+                    .font(theme::MONO_BOLD)
+                    .style(theme::call),
+                theme::cell(q.band.map(|b| b.as_adif()).unwrap_or(""), w(Col::LogBand))
+                    .style(theme::band),
+                theme::cell(
+                    q.mode.as_ref().map(|m| m.as_adif().to_string()).unwrap_or_default(),
+                    w(Col::LogMode)
+                )
+                .style(theme::mode),
+                theme::cell_fill(q.dxcc_prefix.as_deref().unwrap_or("")),
+            ];
+            rows = rows.push(
                 row![
-                    checkbox(is_selected).on_toggle(move |_| Message::LogbookRowToggle(id)),
-                    button(text(summary_label).size(12))
-                        .on_press(Message::QsoSelected(id))
-                        .style(button::text),
+                    container(
+                        checkbox(is_selected)
+                            .on_toggle(move |_| Message::LogbookRowToggle(id))
+                            .size(14)
+                    )
+                    .width(TICK),
+                    theme::table_row(
+                        &self.theme,
+                        cells,
+                        Message::QsoSelected(id),
+                        self.editing_qso == Some(id),
+                    ),
                 ]
-                .spacing(4),
+                .align_y(iced::Alignment::Center),
             );
         }
+        let list = column![header, rule::horizontal(1), scrollable(rows).height(Length::Fill)]
+            .spacing(4);
 
         column![
             bulk_actions,
             assign_location,
             action_status,
-            theme::grid(scrollable(list).height(Length::Fill))
+            theme::grid(list)
         ]
             .spacing(8)
             .into()
@@ -395,20 +417,22 @@ impl App {
             if rows.is_empty() {
                 continue;
             }
-            let mut section = column![theme::label(title)].spacing(2);
-            for (name, value) in rows {
-                section = section.push(
-                    row![
-                        text(name)
-                            .size(theme::ROW_TEXT)
-                            .style(theme::muted)
-                            .width(Length::Fixed(120.0)),
-                        text(value).size(theme::ROW_TEXT).font(theme::MONO),
-                    ]
-                    .spacing(8),
-                );
-            }
-            rest = rest.push(section);
+            // A table sizes the name column to its longest name, so a
+            // long one (the raw ADIF names under "Other fields") cannot
+            // run into its value, and a long value wraps in its own
+            // column.
+            let names = table::column(Space::new(), |(name, _): (String, String)| {
+                text(name).size(theme::ROW_TEXT).style(theme::muted)
+            });
+            let values = table::column(Space::new(), |(_, value): (String, String)| {
+                text(value).size(theme::ROW_TEXT).font(theme::MONO)
+            })
+            .width(Length::Fill);
+            let fields = table([names, values], rows)
+                .padding_x(4)
+                .padding_y(1)
+                .separator(0);
+            rest = rest.push(column![theme::label(title), fields].spacing(2));
         }
         column![
             self.entry_view(),
@@ -697,7 +721,7 @@ fn detail_sections(detail: &QsoDetail, locations: &[StationLocation]) -> Vec<Det
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::app) mod tests {
     use super::*;
     use chrono::TimeZone;
     use logbook_domain::QsoServiceState;
@@ -707,7 +731,7 @@ mod tests {
         &sections.iter().find(|(t, _)| *t == title).unwrap().1
     }
 
-    fn bare_qso(begin: DateTime<Utc>) -> Qso {
+    pub(in crate::app) fn bare_qso(begin: DateTime<Utc>) -> Qso {
         Qso {
             id: QsoId::new(),
             call: Callsign::parse("DL1XYZ").unwrap(),

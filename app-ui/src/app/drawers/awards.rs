@@ -3,14 +3,16 @@
 //! DXCC by band, and target an unworked unit so the live Spots pane
 //! highlights matching spots.
 
-use iced::widget::{button, column, pick_list, row, scrollable, text};
+use iced::widget::{button, column, pick_list, row, rule, scrollable, text};
 use iced::{Element, Length};
 use logbook_domain::AwardUnit;
 
+use crate::app::columns::Col;
 use crate::app::constants::BANDS;
 use crate::app::drawers::logbook::BandFilter;
 use crate::app::message::Message;
 use crate::app::state::App;
+use crate::app::theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AwardKind {
@@ -176,14 +178,16 @@ impl App {
                 .into(),
         };
 
-        let mut list = column![row![
-            text("Key").width(Length::Fixed(80.0)),
-            text("Worked").width(Length::Fixed(70.0)),
-            text("Confirmed").width(Length::Fixed(80.0)),
-            text("Credited").width(Length::Fill),
-        ]
-        .spacing(4)]
-        .spacing(2);
+        let w = |col: Col| self.columns.get(col);
+        let head = |name: &'static str, col: Col| (theme::cell(name, w(col)).into(), Some(col));
+        let columns = theme::table_header_resizable(vec![
+            head("KEY", Col::AwardKey),
+            head("WORKED", Col::AwardWorked),
+            head("CONFIRMED", Col::AwardConfirmed),
+            (theme::cell_fill("CREDITED"), None),
+        ]);
+        let yes_no = |yes: bool| if yes { "yes" } else { "no" };
+        let mut rows = column![].spacing(0);
         let kind = state.selected_kind.0;
         for unit in &units {
             let key = unit.key.clone();
@@ -191,36 +195,32 @@ impl App {
                 &state.target_unit,
                 Some(t) if t.kind == kind && t.key == key
             );
-            let label = format!(
-                "{:<6}  {:<5}  {:<9}  {}",
-                unit.key,
-                unit.worked_count,
-                if unit.confirmed { "yes" } else { "no" },
-                if unit.credited { "yes" } else { "no" }
-            );
-            let target_unit = TargetUnit {
-                kind,
-                key: key.clone(),
-            };
-            let row_btn = if is_target {
-                button(text(label).size(12)).on_press(Message::AwardsClearTarget)
+            let cells = theme::cells![
+                theme::cell(unit.key.clone(), w(Col::AwardKey)).font(theme::MONO_BOLD),
+                theme::cell(unit.worked_count.to_string(), w(Col::AwardWorked)),
+                theme::cell(yes_no(unit.confirmed), w(Col::AwardConfirmed)),
+                theme::cell_fill(yes_no(unit.credited)),
+            ];
+            // Clicking the watched unit again stops watching it.
+            let on_press = if is_target {
+                Message::AwardsClearTarget
             } else {
-                button(text(label).size(12))
-                    .on_press(Message::AwardsSetTarget(target_unit))
-                    .style(button::text)
+                Message::AwardsSetTarget(TargetUnit { kind, key })
             };
-            list = list.push(row_btn);
+            rows = rows.push(theme::table_row(&self.theme, cells, on_press, is_target));
         }
         if units.is_empty() {
-            list = list.push(text("(no entries)").size(12));
+            rows = rows.push(text("(no entries)").size(12));
         }
+        let list = column![columns, rule::horizontal(1), scrollable(rows).height(Length::Fill)]
+            .spacing(4);
 
         column![
             header,
             band_filter_row,
             totals_line,
             target_line,
-            crate::app::theme::grid(scrollable(list).height(Length::Fill)),
+            theme::grid(list),
         ]
         .spacing(8)
         .into()

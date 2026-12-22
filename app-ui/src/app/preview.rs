@@ -161,6 +161,59 @@ pub(super) fn sample_app() -> App {
     ];
     app.editing_qso = Some(app.recent[1].id);
 
+    // The Logbook tab: search results, a record with the long raw ADIF
+    // names that "Other fields" shows, and some award units.
+    app.logbook_search.results = app.recent.clone();
+    app.logbook_search.selected.insert(app.recent[2].id);
+    let field = |name: &str, value: &str| radio_core::QsoExchangeField {
+        name: name.into(),
+        raw_value: value.into(),
+        normalized_value: None,
+        source: radio_core::FieldSource::ImportedAdif,
+    };
+    app.qso_detail = Some(logbook_domain::QsoDetail {
+        qso: radio_core::Qso {
+            dxcc_id: Some(281),
+            dxcc_prefix: Some("EA".into()),
+            continent: Some("EU".into()),
+            cq_zone: Some(14),
+            name: Some("Juan".into()),
+            address: Some("Calle Mayor 1\r\n46001 Valencia\r\nSpain".into()),
+            ..super::drawers::logbook::tests::bare_qso(now - Duration::minutes(11))
+        },
+        exchange_fields: vec![
+            field("APP_LOTW_OWNCALL", "W1AW"),
+            field("MY_GRIDSQUARE", "FN31pr"),
+            field("APP_QRZLOG_LOGID", "1234567890"),
+            field("TX_PWR", "100"),
+            field(
+                "NOTES",
+                "A long note that should wrap inside its own column rather than run off \
+                 the side of the panel or back under the field names beside it.",
+            ),
+        ],
+        service_states: Vec::new(),
+        credits: Vec::new(),
+        provenance: Vec::new(),
+    });
+    let unit = |key: &str, worked_count, confirmed, credited| logbook_domain::AwardUnit {
+        key: key.into(),
+        worked_count,
+        confirmed,
+        credited,
+    };
+    app.awards.dxcc = logbook_domain::AwardProgress {
+        worked: 4,
+        confirmed: 2,
+        credited: 1,
+        units: vec![
+            unit("EA", 12, true, true),
+            unit("JA", 3, true, false),
+            unit("VE", 104, false, false),
+            unit("ZL", 1, false, false),
+        ],
+    };
+
     app.call_input = "JA1NUT".into();
     app.band = Some(Band::M20);
     app.mode = Some(Mode::CW);
@@ -304,6 +357,23 @@ fn render_theme_previews() {
     // instead of the shipped fonts.
     app.font_text = std::env::var("SLOGGER_PREVIEW_FONT_TEXT").ok();
     app.font_data = std::env::var("SLOGGER_PREVIEW_FONT_DATA").ok();
+    // SLOGGER_PREVIEW_ONLY="Detail" shows that panel alone, filling its
+    // tab, for a close look at one that is small in the default layout.
+    if let Ok(only) = std::env::var("SLOGGER_PREVIEW_ONLY") {
+        for panels in [&mut app.panels, &mut app.qsl_panels, &mut app.logbook_panels] {
+            let mut saved = panels.to_saved();
+            if !saved.iter().any(|p| p.kind.title().eq_ignore_ascii_case(&only)) {
+                continue;
+            }
+            for panel in &mut saved {
+                panel.open = panel.kind.title().eq_ignore_ascii_case(&only);
+                if panel.open {
+                    panel.rect = super::panels::Rect { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+                }
+            }
+            *panels = super::panels::Panels::from_saved(panels.kinds(), saved);
+        }
+    }
     // SLOGGER_PREVIEW_COLUMNS="spots.call=60,recent.date=120" sets
     // column widths as the layout file would.
     if let Ok(spec) = std::env::var("SLOGGER_PREVIEW_COLUMNS") {
