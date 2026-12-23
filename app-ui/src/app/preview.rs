@@ -164,6 +164,28 @@ pub(super) fn sample_app() -> App {
     // The Logbook tab: search results, a record with the long raw ADIF
     // names that "Other fields" shows, and some award units.
     app.logbook_search.results = app.recent.clone();
+    // The QSL tab: confirmations of those same contacts.
+    app.qsl_view.confirmations = Some(
+        app.recent
+            .iter()
+            .map(|q| crate::app::views::qsl::ConfirmationRow {
+                confirmation: logbook_domain::RecentConfirmation {
+                    confirmed_at: Some(now),
+                    service: "lotw".into(),
+                    qso_id: q.id,
+                    call: q.call.clone(),
+                    qso_begin: q.qso_begin,
+                    band: q.band,
+                    mode: q.mode.clone(),
+                    dxcc_id: None,
+                    dxcc_prefix: q.dxcc_prefix.clone(),
+                    continent: q.continent.clone(),
+                    state: None,
+                },
+                entity: q.dxcc_prefix.clone().unwrap_or_default(),
+            })
+            .collect(),
+    );
     app.logbook_search.selected.insert(app.recent[2].id);
     let field = |name: &str, value: &str| radio_core::QsoExchangeField {
         name: name.into(),

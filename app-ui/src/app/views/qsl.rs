@@ -22,7 +22,7 @@ use crate::app::message::Message;
 use crate::app::state::App;
 use crate::app::columns::Col;
 use crate::app::theme::{
-    self, cell, cell_fill, label, muted, table_header_resizable, table_row,
+    self, cell, cell_fill, label, muted, table_header_resizable,
 };
 use radio_core::{Qso, QsoId};
 
@@ -484,7 +484,7 @@ pub(in crate::app) fn view_confirmations_pane(app: &App) -> Element<'_, Message>
         (cell_fill("ENTITY"), None),
     ]);
     let mut list = column![].spacing(0);
-    for r in rows {
+    for (index, r) in rows.iter().enumerate() {
         let c = &r.confirmation;
         let cells = theme::cells![
             cell(
@@ -506,11 +506,13 @@ pub(in crate::app) fn view_confirmations_pane(app: &App) -> Element<'_, Message>
             .style(theme::mode),
             cell_fill(r.entity.as_str()),
         ];
-        list = list.push(table_row(
+        list = list.push(theme::table_row_at(
             &app.theme,
             cells,
             Message::ConfirmationClicked(c.qso_id),
             false,
+            index,
+            None,
         ));
     }
 
