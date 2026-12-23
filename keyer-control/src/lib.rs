@@ -49,6 +49,9 @@ pub enum CommandError {
 #[derive(Clone)]
 pub struct KeyerHandle {
     inner: Arc<tokio::sync::RwLock<Option<Arc<dyn Keyer + Send + Sync>>>>,
+    /// The state last reported to the UI. Shared with the event task so a
+    /// speed set from here is the speed its later snapshots carry.
+    snapshot: Arc<tokio::sync::Mutex<KeyerSnapshot>>,
 }
 
 impl std::fmt::Debug for KeyerHandle {
@@ -84,7 +87,12 @@ impl KeyerHandle {
         let k = self.current().await?;
         k.set_speed(wpm)
             .await
-            .map_err(|e| CommandError::Command(format!("{e:?}")))
+            .map_err(|e| CommandError::Command(format!("{e:?}")))?;
+        // The keyer reports only its pot, never a speed the host set, so
+        // record it here: otherwise the next status event would carry the
+        // old speed back to the UI.
+        self.snapshot.lock().await.wpm = wpm;
+        Ok(())
     }
 
     /// Hold the key down (test transmit, antenna tuning, etc.). Caller
@@ -110,13 +118,19 @@ pub async fn connect(
     cfg: &KeyerConfig,
 ) -> Result<(mpsc::Receiver<KeyerSnapshot>, KeyerHandle), ConnectError> {
     let initial = build_keyer(cfg).await?;
+    Ok(serve(cfg, initial).await)
+}
+
+/// Reports `initial`'s state and events, reconnecting from `cfg` if it
+/// drops.
+async fn serve(
+    cfg: &KeyerConfig,
+    initial: Arc<dyn Keyer + Send + Sync>,
+) -> (mpsc::Receiver<KeyerSnapshot>, KeyerHandle) {
     let initial_wpm = cfg.initial_wpm.max(5).min(50);
 
     let handle_inner: Arc<tokio::sync::RwLock<Option<Arc<dyn Keyer + Send + Sync>>>> =
         Arc::new(tokio::sync::RwLock::new(Some(initial.clone())));
-    let handle = KeyerHandle {
-        inner: handle_inner.clone(),
-    };
 
     let (tx, rx) = mpsc::channel::<KeyerSnapshot>(SNAPSHOT_DEPTH);
     let snapshot = Arc::new(tokio::sync::Mutex::new(KeyerSnapshot {
@@ -124,6 +138,10 @@ pub async fn connect(
         keying: false,
         at: Utc::now(),
     }));
+    let handle = KeyerHandle {
+        inner: handle_inner.clone(),
+        snapshot: snapshot.clone(),
+    };
     // Best-effort initial wpm read.
     if let Ok(actual) = initial.get_speed().await {
         snapshot.lock().await.wpm = actual;
@@ -197,7 +215,7 @@ pub async fn connect(
         }
     });
 
-    Ok((rx, handle))
+    (rx, handle)
 }
 
 async fn build_keyer(cfg: &KeyerConfig) -> Result<Arc<dyn Keyer + Send + Sync>, ConnectError> {
@@ -223,5 +241,95 @@ mod tests {
             sidetone: true,
         };
         assert_eq!(cfg.initial_wpm, 28);
+    }
+
+    /// A keyer that accepts everything and lets the test raise events.
+    struct FakeKeyer {
+        info: winkey::KeyerInfo,
+        capabilities: winkey::KeyerCapabilities,
+        speed: std::sync::atomic::AtomicU8,
+        events: tokio::sync::broadcast::Sender<KeyerEvent>,
+    }
+
+    #[async_trait::async_trait]
+    impl Keyer for FakeKeyer {
+        fn info(&self) -> &winkey::KeyerInfo {
+            &self.info
+        }
+        fn capabilities(&self) -> &winkey::KeyerCapabilities {
+            &self.capabilities
+        }
+        async fn send_message(&self, _text: &str) -> winkey::Result<()> {
+            Ok(())
+        }
+        async fn abort(&self) -> winkey::Result<()> {
+            Ok(())
+        }
+        async fn set_speed(&self, wpm: u8) -> winkey::Result<()> {
+            self.speed.store(wpm, std::sync::atomic::Ordering::Release);
+            Ok(())
+        }
+        async fn get_speed(&self) -> winkey::Result<u8> {
+            Ok(self.speed.load(std::sync::atomic::Ordering::Acquire))
+        }
+        async fn set_tune(&self, _on: bool) -> winkey::Result<()> {
+            Ok(())
+        }
+        async fn set_ptt(&self, _on: bool) -> winkey::Result<()> {
+            Ok(())
+        }
+        async fn send_raw(&self, _data: &[u8]) -> winkey::Result<()> {
+            Ok(())
+        }
+        fn subscribe(&self) -> tokio::sync::broadcast::Receiver<KeyerEvent> {
+            self.events.subscribe()
+        }
+        async fn close(&self) -> winkey::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_speed_set_by_the_host_survives_the_next_status_event() {
+        let cfg = KeyerConfig {
+            serial_port: "unused".into(),
+            initial_wpm: 25,
+            sidetone: true,
+        };
+        let (events, _keep) = tokio::sync::broadcast::channel(8);
+        let keyer = Arc::new(FakeKeyer {
+            info: winkey::KeyerInfo {
+                name: "fake".into(),
+                version: "0".into(),
+                port: None,
+            },
+            capabilities: winkey::KeyerCapabilities::default(),
+            speed: std::sync::atomic::AtomicU8::new(25),
+            events: events.clone(),
+        });
+        let (mut snapshots, handle) = serve(&cfg, keyer).await;
+        assert_eq!(snapshots.recv().await.unwrap().wpm, 25);
+        // Let the event task subscribe before anything is raised.
+        while events.receiver_count() < 2 {
+            tokio::task::yield_now().await;
+        }
+
+        handle.set_wpm(30).await.unwrap();
+        // Sending starts: the keyer reports busy.
+        let busy = winkey::KeyerStatus {
+            xoff: false,
+            breakin: false,
+            busy: true,
+            keydown: false,
+            waiting: false,
+        };
+        events.send(KeyerEvent::StatusChanged(busy)).unwrap();
+        let during = snapshots.recv().await.unwrap();
+        assert!(during.keying);
+        assert_eq!(during.wpm, 30);
+
+        // The pot still wins when the operator turns it.
+        events.send(KeyerEvent::SpeedPotChanged { wpm: 22 }).unwrap();
+        assert_eq!(snapshots.recv().await.unwrap().wpm, 22);
     }
 }

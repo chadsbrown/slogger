@@ -12,3 +12,6 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "macros", "time"] }
 tracing.workspace = true
 winkey.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
