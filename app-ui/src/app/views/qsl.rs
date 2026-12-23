@@ -11,7 +11,7 @@
 use std::collections::HashSet;
 
 use iced::widget::{
-    button, checkbox, column, pick_list, row, rule, scrollable, text,
+    Space, button, checkbox, column, container, pick_list, row, rule, scrollable, text,
 };
 use iced::{Element, Length};
 use logbook_domain::RecentConfirmation;
@@ -403,37 +403,58 @@ pub(in crate::app) fn view_pending_pane(app: &App) -> Element<'_, Message> {
         None => column![].into(),
     };
 
-    let mut list = column![row![
-        text("").width(Length::Fixed(20.0)),
-        text("Time UTC").width(Length::Fixed(160.0)),
-        text("Call").width(Length::Fixed(100.0)),
-        text("Band").width(Length::Fixed(50.0)),
-        text("Mode").width(Length::Fixed(50.0)),
-        text("DXCC").width(Length::Fill),
-    ]
-    .spacing(4)]
-    .spacing(2);
-    for q in &state.pending {
+    // The tick box sits outside the table row, so the header starts
+    // the same distance in.
+    const TICK: f32 = 24.0;
+    let w = |col: Col| app.columns.get(col);
+    let head = |name: &'static str, col: Col| (cell(name, w(col)).into(), Some(col));
+    let header = row![
+        Space::new().width(TICK),
+        table_header_resizable(vec![
+            head("TIME UTC", Col::PendingTime),
+            head("CALL", Col::PendingCall),
+            head("BAND", Col::PendingBand),
+            head("MODE", Col::PendingMode),
+            (cell_fill("DXCC"), None),
+        ]),
+    ];
+    let mut list = column![].spacing(0);
+    for (index, q) in state.pending.iter().enumerate() {
         let id = q.id;
         let is_selected = state.selected.contains(&id);
-        let label = format!(
-            "{:<19}  {:<10}  {:<5}  {:<5}  {}",
-            q.qso_begin.format("%Y-%m-%d %H:%M:%S"),
-            q.call.as_str(),
-            q.band.map(|b| b.as_adif().to_string()).unwrap_or_default(),
-            q.mode
-                .as_ref()
-                .map(|m| m.as_adif().to_string())
-                .unwrap_or_default(),
-            q.dxcc_prefix.as_deref().unwrap_or(""),
-        );
+        let cells = theme::cells![
+            cell(q.qso_begin.format("%Y-%m-%d %H:%M:%S").to_string(), w(Col::PendingTime))
+                .style(muted),
+            cell(q.call.as_str(), w(Col::PendingCall))
+                .font(theme::MONO_BOLD)
+                .style(theme::call),
+            cell(q.band.map(|b| b.as_adif()).unwrap_or(""), w(Col::PendingBand)).style(theme::band),
+            cell(
+                q.mode.as_ref().map(|m| m.as_adif().to_string()).unwrap_or_default(),
+                w(Col::PendingMode)
+            )
+            .style(theme::mode),
+            cell_fill(q.dxcc_prefix.as_deref().unwrap_or("")),
+        ];
         list = list.push(
             row![
-                checkbox(is_selected)
-                    .on_toggle(move |_| Message::QslPendingRowToggle(id)),
-                text(label).size(12),
+                container(
+                    checkbox(is_selected)
+                        .on_toggle(move |_| Message::QslPendingRowToggle(id))
+                        .size(14)
+                )
+                .width(TICK),
+                // Clicking the row ticks it, the same as its box.
+                theme::table_row_at(
+                    &app.theme,
+                    cells,
+                    Message::QslPendingRowToggle(id),
+                    false,
+                    index,
+                    None,
+                ),
             ]
-            .spacing(4),
+            .align_y(iced::Alignment::Center),
         );
     }
     if state.pending.is_empty() && !state.loading_pending {
@@ -450,7 +471,9 @@ pub(in crate::app) fn view_pending_pane(app: &App) -> Element<'_, Message> {
         filter_row,
         bulk_actions,
         action_status,
-        theme::grid(scrollable(list).height(Length::Fill)),
+        theme::grid(
+            column![header, rule::horizontal(1), scrollable(list).height(Length::Fill)].spacing(4)
+        ),
     ]
     .spacing(8)
     .into()

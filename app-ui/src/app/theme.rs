@@ -698,7 +698,7 @@ pub(super) fn cell_fill<'a>(s: impl text::IntoFragment<'a>) -> Element<'a, Messa
 const ROW_PADDING: [u16; 2] = [2, 6];
 const CELL_SPACING: f32 = 10.0;
 
-/// A table header: same geometry as [`table_row`] so columns line up.
+/// A table header: same geometry as [`table_row_at`] so columns line up.
 pub(super) fn table_header<'a>(cells: Row<'a, Message>) -> Element<'a, Message> {
     container(cells.spacing(CELL_SPACING))
         .padding(ROW_PADDING)
@@ -715,7 +715,7 @@ pub(super) fn table_header<'a>(cells: Row<'a, Message>) -> Element<'a, Message> 
 /// that column, and a double-click there restores its default width.
 /// Cells with no column (the last, stretchy one) get no divider.
 ///
-/// Lines up with [`table_row`]: a divider is as wide as the gap between
+/// Lines up with [`table_row_at`]: a divider is as wide as the gap between
 /// a row's cells.
 pub(super) fn table_header_resizable<'a>(
     cells: Vec<(Element<'a, Message>, Option<Col>)>,
@@ -780,16 +780,7 @@ pub(super) use cells;
 
 /// A clickable table row. `highlighted` rows get a persistent background
 /// (the QSO being edited, a spot matching the award target).
-pub(super) fn table_row<'a>(
-    theme: &Theme,
-    cells: Row<'a, Message>,
-    on_press: Message,
-    highlighted: bool,
-) -> Element<'a, Message> {
-    table_row_at(theme, cells, on_press, highlighted, 0, None)
-}
-
-/// [`table_row`] for row number `index` (alternate rows are shaded in
+/// Row number `index` of its table (alternate rows are shaded in
 /// themes that stripe their tables), with the status the row stands for
 /// (themes that colour whole rows by status use it).
 pub(super) fn table_row_at<'a>(
@@ -841,7 +832,7 @@ pub(super) fn table_row_at<'a>(
 }
 
 /// A table row with nothing to click: same geometry as [`table_header`]
-/// and [`table_row`] so the columns line up.
+/// and [`table_row_at`] so the columns line up.
 pub(super) fn table_line<'a>(cells: Row<'a, Message>) -> Element<'a, Message> {
     container(cells.spacing(CELL_SPACING))
         .padding(ROW_PADDING)

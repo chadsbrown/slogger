@@ -164,7 +164,21 @@ pub(super) fn sample_app() -> App {
     // The Logbook tab: search results, a record with the long raw ADIF
     // names that "Other fields" shows, and some award units.
     app.logbook_search.results = app.recent.clone();
-    // The QSL tab: confirmations of those same contacts.
+    // The QSL tab: those contacts waiting to upload, one ticked.
+    app.qsl_view.pending = app
+        .recent
+        .iter()
+        .map(|q| radio_core::Qso {
+            id: q.id,
+            call: q.call.clone(),
+            band: q.band,
+            mode: q.mode.clone(),
+            dxcc_prefix: q.dxcc_prefix.clone(),
+            ..super::drawers::logbook::tests::bare_qso(q.qso_begin)
+        })
+        .collect();
+    app.qsl_view.selected.insert(app.recent[2].id);
+    // And confirmations of those same contacts.
     app.qsl_view.confirmations = Some(
         app.recent
             .iter()
